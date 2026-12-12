@@ -1,3 +1,4 @@
+import { d1Reception } from "../reception/d1-reception.mjs";
 import { d1Appointments } from "../appointments/d1-appointments.mjs";
 import { d1Availability } from "../availability/d1-availability.mjs";
 import { directorySettings } from "../directory/d1-directory.mjs";
@@ -54,9 +55,15 @@ export function d1Accounts(database, { invitationKey, now } = {}) {
     invitationKey,
     now,
   });
+  const appointments = d1Appointments(database, {
+    readUser,
+    assertActive,
+    now,
+  });
   return {
+    ...d1Reception(database, { readUser, assertActive, appointments, now }),
     ...staff,
-    ...d1Appointments(database, { readUser, assertActive, now }),
+    ...appointments,
     ...d1Availability(database, {
       readUser,
       assertActive,
