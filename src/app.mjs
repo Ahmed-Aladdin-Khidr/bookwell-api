@@ -1,3 +1,4 @@
+import { withCors } from "./cors.mjs";
 // Standard Request/Response handler shared by Node and the Workers deployment.
 import { validateEvents } from "./events.mjs";
 import { ApiFailure } from "./errors.mjs";
@@ -8,7 +9,7 @@ const headers = {
   "x-content-type-options": "nosniff",
   "x-robots-tag": "noindex, nofollow",
 };
-export function createApp({
+function createHandler({
   verifyIdentity,
   accounts,
   eventStore,
@@ -114,4 +115,8 @@ export function createApp({
         : error("temporarily_unavailable", 503);
     }
   };
+}
+
+export function createApp(options = {}) {
+  return withCors(createHandler(options), options.allowedOrigins);
 }
