@@ -27,11 +27,13 @@ export async function fixture(t) {
     "migrations/0001_product_events.sql",
     "migrations/0002_accounts.sql",
     "migrations/0003_clinic_workspaces.sql",
+    "migrations/0004_staff_invitations.sql",
     "migrations/0009_platform_administration.sql",
     "migrations/0005_public_directory.sql",
     "migrations/0006_appointment_slots.sql",
     "migrations/0007_patient_appointments.sql",
     "migrations/0008_clinic_arrival.sql",
+    "migrations/0010_clinic_consultations.sql",
   ]);
   t.after(db.close);
   let stamp = 1800000000000,

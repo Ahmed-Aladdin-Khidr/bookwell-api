@@ -328,10 +328,19 @@ test("consultation start race cannot be overwritten by stale patient cancellatio
       who("patient"),
       f.input(slot.id),
     );
+  await f.accounts.confirmAppointmentCheckIn(
+    who("reception"),
+    f.clinic.clinicId,
+    booking.id,
+    { confirmPresent: true },
+  );
   beforeRun(f, "UPDATE appointments SET status='cancelled'", () =>
-    f.sqlite
-      .prepare("UPDATE appointments SET status='in_consultation' WHERE id=?")
-      .run(booking.id),
+    f.accounts.startClinicConsultation(
+      who("doc"),
+      f.clinic.clinicId,
+      booking.id,
+      { confirmStart: true },
+    ),
   );
   await rejects(
     () => f.accounts.cancelMyAppointment(who("patient"), booking.id),

@@ -16,6 +16,39 @@ const fixed = new Map([
 ]);
 export function resolveRoute(path) {
   if (fixed.has(path)) return fixed.get(path);
+  const staffQueue = /^\/v1\/clinics\/([1-9][0-9]{0,15})\/queue$/.exec(path);
+  if (staffQueue) {
+    const clinicId = Number(staffQueue[1]);
+    return Number.isSafeInteger(clinicId)
+      ? { kind: "staffQueue", clinicId, methods: ["GET"] }
+      : null;
+  }
+
+  const queue =
+    /^\/v1\/(directory\/(clinic-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})|me\/appointments\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}))\/queue$/.exec(
+      path,
+    );
+  if (queue)
+    return queue[2]
+      ? { kind: "publicQueue", slug: queue[2], methods: ["GET"] }
+      : { kind: "myQueue", appointmentId: queue[3], methods: ["GET"] };
+  const consultation =
+    /^\/v1\/clinics\/([1-9][0-9]{0,15})\/appointments\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/consultation\/(start|complete)$/.exec(
+      path,
+    );
+  if (consultation) {
+    const clinicId = Number(consultation[1]);
+    return Number.isSafeInteger(clinicId)
+      ? {
+          kind: "consultation",
+          clinicId,
+          appointmentId: consultation[2],
+          transition: consultation[3],
+          methods: ["POST"],
+        }
+      : null;
+  }
+
   const moderation =
     /^\/v1\/platform\/clinics\/([1-9][0-9]{0,15})\/moderation$/.exec(path);
   if (moderation) {

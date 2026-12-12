@@ -1,3 +1,4 @@
+import { publicQueue } from "./features/queue/d1-queue.mjs";
 import {
   d1Platform,
   parseAdminUids,
@@ -16,6 +17,7 @@ import { d1EventStore } from "./events.mjs";
 export default {
   fetch: (request, env) =>
     createApp({
+      queue: env?.DB ? publicQueue(env.DB) : undefined,
       directory: env?.DB ? publicDirectory(env.DB) : undefined,
       availability: env?.DB ? publicAvailability(env.DB) : undefined,
       verifyIdentity: createLiveFirebaseVerifier({

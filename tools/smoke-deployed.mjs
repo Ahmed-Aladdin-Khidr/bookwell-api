@@ -1,3 +1,4 @@
+import validateQueue from "@aladdin/bookwell-contract/validators/clinic-queue";
 import validatePublicSlots from "@aladdin/bookwell-contract/validators/public-slot-page";
 import validateDirectoryPage from "@aladdin/bookwell-contract/validators/directory-page";
 import assert from "node:assert/strict";
@@ -12,7 +13,7 @@ const health = await get("/health");
 assert.equal(health.status, 200);
 assert.deepEqual(await health.json(), {
   status: "ok",
-  contractVersion: "0.9.0",
+  contractVersion: "0.10.2",
 });
 assert.match(health.headers.get("content-type"), /application\/json/);
 assert.equal(health.headers.get("cache-control"), "no-store");
@@ -122,8 +123,31 @@ if (directoryPage.clinics.length) {
   assert.equal(validatePublicSlots(await response.json()), true);
 }
 
+const missingQueue =
+  "/directory/clinic-00000000-0000-0000-0000-000000000000/queue";
+assert.equal((await get(missingQueue)).status, 404);
+assert.equal((await get(missingQueue + "?uid=synthetic")).status, 400);
+assert.equal((await get(missingQueue, { method: "POST" })).status, 405);
+if (directoryPage.clinics.length) {
+  const response = await get(
+    "/directory/" + directoryPage.clinics[0].slug + "/queue",
+  );
+  assert.equal(response.status, 200);
+  assert.equal(validateQueue(await response.json()), true);
+}
+
 // No booking records are created by deployment acceptance while account writes are gated.
 for (const [route, method] of [
+  ["/clinics/1/queue", "GET"],
+  ["/me/appointments/11111111-1111-4111-8111-111111111111/queue", "GET"],
+  [
+    "/clinics/1/appointments/11111111-1111-4111-8111-111111111111/consultation/start",
+    "POST",
+  ],
+  [
+    "/clinics/1/appointments/11111111-1111-4111-8111-111111111111/consultation/complete",
+    "POST",
+  ],
   ["/platform/access", "GET"],
   ["/platform/overview", "GET"],
   ["/platform/clinics", "GET"],
@@ -165,5 +189,5 @@ for (const [route, method] of [
 }
 
 console.log(
-  "Live API health, JSON, private headers, CORS, disabled accounts, invitation routing/body-only guards public directory/availability projections, private slot/booking/arrival/check-in/platform guards and analytics opt-out passed. No patient/account writes.",
+  "Live API health, JSON, private headers, CORS, disabled accounts, invitation routing/body-only guards public directory/availability projections, private slot/booking/arrival/check-in/platform/queue/consultation guards and analytics opt-out passed. No patient/account writes.",
 );
