@@ -1,3 +1,4 @@
+import { publicDirectory } from "./features/directory/d1-directory.mjs";
 import { d1Accounts } from "./features/accounts/d1-accounts.mjs";
 import { createLiveFirebaseVerifier } from "./features/auth/firebase-liveness.mjs";
 import { createApp } from "./app.mjs";
@@ -6,6 +7,7 @@ import { d1EventStore } from "./events.mjs";
 export default {
   fetch: (request, env) =>
     createApp({
+      directory: env?.DB ? publicDirectory(env.DB) : undefined,
       verifyIdentity: createLiveFirebaseVerifier({
         apiKey: env?.FIREBASE_WEB_API_KEY,
       }),

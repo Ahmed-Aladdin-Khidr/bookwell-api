@@ -1,3 +1,4 @@
+import validateDirectoryPage from "@aladdin/bookwell-contract/validators/directory-page";
 import assert from "node:assert/strict";
 const base = "https://api.booking.aladdinpop.com/v1";
 const get = (path, options = {}) =>
@@ -10,7 +11,7 @@ const health = await get("/health");
 assert.equal(health.status, 200);
 assert.deepEqual(await health.json(), {
   status: "ok",
-  contractVersion: "0.3.0",
+  contractVersion: "0.4.0",
 });
 assert.match(health.headers.get("content-type"), /application\/json/);
 assert.equal(health.headers.get("cache-control"), "no-store");
@@ -78,6 +79,17 @@ for (const operation of ["preview", "accept"]) {
     204,
   );
 }
+const directory = await get("/directory", {
+  headers: { origin: "https://booking.aladdinpop.com" },
+});
+assert.equal(directory.status, 200);
+assert.equal(validateDirectoryPage(await directory.json()), true);
+assert.equal(directory.headers.get("cache-control"), "no-store");
+assert.equal(
+  (await get("/directory/clinic-00000000-0000-0000-0000-000000000000")).status,
+  404,
+);
+assert.equal((await get("/clinics/1/directory")).status, 401);
 console.log(
-  "Live API health, JSON, private headers, CORS, disabled accounts, invitation routing/body-only guards and analytics opt-out passed. No patient/account writes.",
+  "Live API health, JSON, private headers, CORS, disabled accounts, invitation routing/body-only guards public directory projections and analytics opt-out passed. No patient/account writes.",
 );

@@ -11,6 +11,7 @@ const headers = {
   "x-robots-tag": "noindex, nofollow",
 };
 function createHandler({
+  directory,
   verifyIdentity,
   accounts,
   eventStore,
@@ -26,7 +27,7 @@ function createHandler({
     const error = (code, status) => reply({ code, requestId }, status);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.3.0" });
+      return reply({ status: "ok", contractVersion: "0.4.0" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
       if (request.headers.get("dnt") === "1")
@@ -83,6 +84,20 @@ function createHandler({
       return error("method_not_allowed", 405);
     if (request.method !== "GET" && url.search)
       return error("invalid_request", 400);
+    if (route.kind === "directoryList" || route.kind === "publicClinic") {
+      if (!directory) return error("service_not_ready", 503);
+      try {
+        return reply(
+          route.kind === "directoryList"
+            ? await directory.list(Object.fromEntries(url.searchParams))
+            : await directory.get(route.slug),
+        );
+      } catch (failure) {
+        return failure instanceof ApiFailure
+          ? error(failure.code, failure.status)
+          : error("temporarily_unavailable", 503);
+      }
+    }
     const match = /^Bearer ([^\s]+)$/.exec(
       request.headers.get("authorization") || "",
     );
@@ -111,6 +126,19 @@ function createHandler({
         return reply(
           await accounts.createClinic(identity, await readJson(request)),
           201,
+        );
+      if (route.kind === "directorySettings")
+        return reply(
+          request.method === "GET"
+            ? await accounts.getClinicDirectorySettings(
+                identity,
+                route.clinicId,
+              )
+            : await accounts.updateClinicDirectorySettings(
+                identity,
+                route.clinicId,
+                await readJson(request),
+              ),
         );
       const pagination = {
         limit: url.searchParams.get("limit"),
