@@ -56,6 +56,28 @@ assert.equal(
   (await get("/events", { method: "POST", headers: { dnt: "1" } })).status,
   204,
 );
+for (const operation of ["preview", "accept"]) {
+  const route = "/invitations/" + operation;
+  assert.equal((await get(route, { method: "POST" })).status, 401);
+  assert.equal((await get(route)).status, 405);
+  assert.equal(
+    (await get(route + "?token=synthetic", { method: "POST" })).status,
+    400,
+  );
+  assert.equal(
+    (
+      await get(route, {
+        method: "OPTIONS",
+        headers: {
+          origin: "https://booking.aladdinpop.com",
+          "access-control-request-method": "POST",
+          "access-control-request-headers": "Authorization, Content-Type",
+        },
+      })
+    ).status,
+    204,
+  );
+}
 console.log(
-  "Live API health, JSON, private headers, CORS, disabled accounts and analytics opt-out passed. No patient/account writes.",
+  "Live API health, JSON, private headers, CORS, disabled accounts, invitation routing/body-only guards and analytics opt-out passed. No patient/account writes.",
 );
