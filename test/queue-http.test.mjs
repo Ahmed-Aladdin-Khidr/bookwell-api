@@ -43,6 +43,17 @@ test("public queue is bearer-free, private queue/transitions are live verified a
       "/appointments/" +
       f.appointment.id +
       "/consultation/start";
+  const staffPath = "/clinics/" + f.clinic.clinicId + "/queue";
+  assert.equal((await app(req(staffPath))).status, 401);
+  assert.equal((await app(req(staffPath, {token: "patient"}))).status, 403);
+  const staffResponse = await app(req(staffPath, {token: "reception"}));
+  assert.equal(staffResponse.status, 200);
+  assert.equal(staffResponse.headers.get("cache-control"), "no-store");
+  assert.deepEqual((await staffResponse.json()).appointments, []);
+  assert.equal((await app(req(staffPath + "?limit=1&limit=2", {token: "reception"}))).status, 400);
+  assert.equal((await app(req(staffPath + "?patientId=1", {token: "reception"}))).status, 400);
+  assert.equal((await app(req(staffPath, {token: "reception", origin: "https://untrusted.example.invalid"}))).status, 403);
+  identities = 0;
   const publicResponse = await app(req(publicPath));
   assert.equal(publicResponse.status, 200);
   assert.equal(identities, 0);
@@ -167,6 +178,7 @@ test("Node HTTP adapter executes live queue and clinician transitions with isola
   assert.equal(completed.status, 200);
   assert.equal((await completed.json()).appointment.status, "completed");
   for (const [url, method] of [
+    [base + "/clinics/" + f.clinic.clinicId + "/queue", "GET"],
     [base + path + "start", "POST"],
     [base + "/directory/" + f.clinic.slug + "/queue", "GET"],
     [base + "/me/appointments/" + f.appointment.id + "/queue", "GET"],

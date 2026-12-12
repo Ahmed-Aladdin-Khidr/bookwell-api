@@ -16,6 +16,14 @@ const fixed = new Map([
 ]);
 export function resolveRoute(path) {
   if (fixed.has(path)) return fixed.get(path);
+  const staffQueue = /^\/v1\/clinics\/([1-9][0-9]{0,15})\/queue$/.exec(path);
+  if (staffQueue) {
+    const clinicId = Number(staffQueue[1]);
+    return Number.isSafeInteger(clinicId)
+      ? { kind: "staffQueue", clinicId, methods: ["GET"] }
+      : null;
+  }
+
   const queue =
     /^\/v1\/(directory\/(clinic-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})|me\/appointments\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}))\/queue$/.exec(
       path,

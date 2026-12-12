@@ -32,7 +32,7 @@ function createHandler({
       reply({ code, requestId }, status, extraHeaders);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.10.1" });
+      return reply({ status: "ok", contractVersion: "0.10.2" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
       if (
@@ -217,6 +217,14 @@ function createHandler({
         return reply(
           await accounts.updateProfile(identity, await readJson(request)),
         );
+      if (route.kind === "staffQueue") {
+        const options = Object.fromEntries(url.searchParams);
+        if ([...url.searchParams.keys()].length !== Object.keys(options).length)
+          return error("invalid_pagination", 400);
+        return reply(
+          await accounts.getStaffClinicQueue(identity, route.clinicId, options),
+        );
+      }
       if (route.kind === "myQueue") {
         if (url.search) return error("invalid_request", 400);
         return reply(

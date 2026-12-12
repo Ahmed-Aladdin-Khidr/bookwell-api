@@ -12,7 +12,7 @@ const livePatient =
   "NOT EXISTS (SELECT 1 FROM deleted_identities gone WHERE gone.identity_hash=q.patient_identity_hash)";
 const counts = `(SELECT COUNT(*) FROM appointments q WHERE q.clinic_id=c.id AND q.kind='clinic' AND q.status='checked_in' AND q.starts_at>=? AND q.starts_at<? AND ${livePatient}) AS waiting,
  (SELECT COUNT(*) FROM appointments q WHERE q.clinic_id=c.id AND q.kind='clinic' AND q.status='in_consultation' AND ${livePatient}) AS inConsultation`;
-function projection(row, range, stamp) {
+export function projectClinicQueue(row, range, stamp) {
   const result = {
     clinicDay: range.day,
     waiting: row.waiting,
@@ -46,7 +46,7 @@ export function publicQueue(database, { now = Date.now } = {}) {
         .bind(range.from, range.until, clinic.id, slug, clinic.timezone)
         .first();
       if (!row) throw new ApiFailure("clinic_not_found", 404);
-      return projection(row, range, stamp);
+      return projectClinicQueue(row, range, stamp);
     },
   };
 }
@@ -90,7 +90,7 @@ export function d1Queue(database, { readUser, assertActive, now = Date.now }) {
       await assertActive(identity);
       if (!row) throw new ApiFailure("appointment_not_found", 404);
       const result = {
-        queue: projection(row, range, stamp),
+        queue: projectClinicQueue(row, range, stamp),
         status: row.status,
         position: row.position,
         practitionerAvailable: row.practitionerAvailable === 1,
