@@ -32,6 +32,22 @@
         "limit": 60,
         "period": 60
       }
+    },
+    {
+      "name": "PRIVATE_REQUEST_RATE_LIMITER",
+      "namespace_id": "6012122",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
+    },
+    {
+      "name": "ACCOUNT_WRITE_RATE_LIMITER",
+      "namespace_id": "6012123",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
     }
   ],
   "triggers": {

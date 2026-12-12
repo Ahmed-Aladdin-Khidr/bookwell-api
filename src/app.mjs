@@ -16,15 +16,16 @@ function createHandler({
   accounts,
   eventStore,
   eventLimiter,
+  accountLimiter,
 } = {}) {
   return async function handle(request) {
     const requestId = crypto.randomUUID();
-    const reply = (data, status = 200) =>
+    const reply = (data, status = 200, extraHeaders = {}) =>
       new Response(JSON.stringify(data), {
         status,
-        headers: { ...headers, "x-request-id": requestId },
+        headers: { ...headers, "x-request-id": requestId, ...extraHeaders },
       });
-    const error = (code, status) => reply({ code, requestId }, status);
+    const error = (code, status, extraHeaders) => reply({ code, requestId }, status, extraHeaders);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
       return reply({ status: "ok", contractVersion: "0.5.0" });
@@ -103,6 +104,11 @@ function createHandler({
     );
     if (!match) return error("sign_in_required", 401);
     if (!verifyIdentity || !accounts) return error("service_not_ready", 503);
+    if (accountLimiter) {
+      try {
+        if (!(await accountLimiter(request, "request"))) return error("rate_limited", 429, { "retry-after": "60" });
+      } catch { return error("temporarily_unavailable", 503); }
+    }
     let identity;
     try {
       identity = await verifyIdentity(match[1]);
@@ -113,6 +119,11 @@ function createHandler({
     }
     if (!identity?.uid || identity.emailVerified !== true)
       return error("verification_required", 403);
+    if (accountLimiter && request.method !== "GET") {
+      try {
+        if (!(await accountLimiter(request, "write", identity))) return error("rate_limited", 429, { "retry-after": "60" });
+      } catch { return error("temporarily_unavailable", 503); }
+    }
     try {
       if (url.pathname === "/v1/session")
         return reply(await accounts.createSession(identity));
