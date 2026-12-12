@@ -1,3 +1,4 @@
+import { accountBindingsReady, cloudflareAccountLimiter } from "./features/auth/request-limits.mjs";
 import { publicDirectory } from "./features/directory/d1-directory.mjs";
 import { d1Accounts } from "./features/accounts/d1-accounts.mjs";
 import { createLiveFirebaseVerifier } from "./features/auth/firebase-liveness.mjs";
@@ -12,9 +13,10 @@ export default {
         apiKey: env?.FIREBASE_WEB_API_KEY,
       }),
       accounts:
-        env?.ACCOUNT_API_ENABLED === "true" && env?.DB
+        env?.ACCOUNT_API_ENABLED === "true" && env?.DB && accountBindingsReady(env)
           ? d1Accounts(env.DB, { invitationKey: env.INVITATION_LINK_KEY })
           : undefined,
+      accountLimiter: cloudflareAccountLimiter(env),
       eventStore:
         env?.DB && env?.EVENT_RATE_LIMITER ? d1EventStore(env.DB) : undefined,
       eventLimiter: async (request) => {

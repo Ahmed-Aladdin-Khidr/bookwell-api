@@ -11,3 +11,8 @@ assert.equal(config.observability.enabled,false);
 console.log('Verified isolated backend account, domain, database and launch gates.');
 
 assert.ok(config.secrets?.required?.includes("INVITATION_LINK_KEY"), "Invitation key must be a declared server secret");
+
+for (const [name, namespace, limit] of [['PRIVATE_REQUEST_RATE_LIMITER','6012122',120],['ACCOUNT_WRITE_RATE_LIMITER','6012123',30]]) {
+ const binding=config.ratelimits.find(item=>item.name===name);assert.ok(binding);assert.equal(binding.namespace_id,namespace);assert.deepEqual(binding.simple,{limit,period:60});
+}
+assert.equal(new Set(config.ratelimits.map(item=>item.namespace_id)).size,config.ratelimits.length);

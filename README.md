@@ -59,3 +59,9 @@ Profile writes and the single clinic publication flag commit in one D1 transacti
 Migration0005 is applied by the normal protected-main deployment. Owner writes still share ACCOUNT_API_ENABLED=false until account/migration acceptance. Anonymous reads may return an empty directory; no synthetic clinics are automatically published.
 
 The analytics collector accepts the shared0.5 categorical directory/publication/team vocabulary. DNT and Sec-GPC opt-outs bypass storage and rate limiting. Clinic identifiers, slugs, tokens and entered filter values remain rejected; this does not activate account writes.
+
+## Private account request limits
+
+Before account activation, production also requires two edge bindings:120private requests/minute per hashed client IP before Firebase lookup, and30mutations/minute per hashed verified UID before body parsing/database access. Missing bindings fail closed; missing Cloudflare IP never falls back to forwarded-for. Denied requests return429/Retry-After60; limiter failures return503. Public directory/health, CORS preflights, disabled accounts and analytics retain their separate policies. No rate-limit identity keys enter D1 or analytics.
+
+Cloudflare counters are approximate and local to each Cloudflare location, not a strict global quota: https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ (checked12December2026). This is abuse protection, not appointment concurrency control or completion of real identity/migration acceptance. Account writes remain disabled.
