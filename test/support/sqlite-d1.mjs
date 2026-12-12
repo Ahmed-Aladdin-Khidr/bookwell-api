@@ -5,6 +5,7 @@ export function sqliteD1(migrations) {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON");
   for (const file of migrations) sqlite.exec(fs.readFileSync(file, "utf8"));
+  let batchQueue = Promise.resolve();
   const database = {
     prepare: (sql) => ({
       bind: (...values) => ({
@@ -22,17 +23,22 @@ export function sqliteD1(migrations) {
         },
       }),
     }),
-    batch: async (statements) => {
-      sqlite.exec("BEGIN");
-      try {
-        const results = [];
-        for (const statement of statements) results.push(await statement.run());
-        sqlite.exec("COMMIT");
-        return results;
-      } catch (error) {
-        sqlite.exec("ROLLBACK");
-        throw error;
-      }
+    batch: (statements) => {
+      const result = batchQueue.then(async () => {
+        sqlite.exec("BEGIN");
+        try {
+          const results = [];
+          for (const statement of statements)
+            results.push(await statement.run());
+          sqlite.exec("COMMIT");
+          return results;
+        } catch (error) {
+          sqlite.exec("ROLLBACK");
+          throw error;
+        }
+      });
+      batchQueue = result.catch(() => {});
+      return result;
     },
   };
   return { database, sqlite, close: () => sqlite.close() };

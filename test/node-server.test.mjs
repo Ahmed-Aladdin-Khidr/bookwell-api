@@ -5,7 +5,10 @@ import { createApp } from "../src/app.mjs";
 import { d1Accounts } from "../src/features/accounts/d1-accounts.mjs";
 import { sqliteD1 } from "./support/sqlite-d1.mjs";
 test("Node HTTP adapter forwards actual authenticated JSON profile mutations", async (t) => {
-  const db = sqliteD1(["migrations/0002_accounts.sql"]);
+  const db = sqliteD1([
+    "migrations/0002_accounts.sql",
+    "migrations/0003_clinic_workspaces.sql",
+  ]);
   t.after(db.close);
   const handle = createApp({
     accounts: d1Accounts(db.database),
