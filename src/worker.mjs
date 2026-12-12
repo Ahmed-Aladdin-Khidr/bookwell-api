@@ -1,8 +1,9 @@
+import {d1Accounts} from './features/accounts/d1-accounts.mjs';
 import {verifyFirebaseIdentity} from './features/auth/firebase-identity.mjs';
 import {createApp} from './app.mjs';
 import {d1EventStore} from './events.mjs';
 // Bind only a dedicated Bookwell D1 database after migration/acceptance.
 export default {
- fetch:(request,env)=>createApp({verifyIdentity:verifyFirebaseIdentity,eventStore:env?.DB&&env?.EVENT_RATE_LIMITER?d1EventStore(env.DB):undefined,eventLimiter:async request=>{const ip=request.headers.get('cf-connecting-ip');if(!ip)return false;return (await env.EVENT_RATE_LIMITER.limit({key:ip})).success;}})(request),
+ fetch:(request,env)=>createApp({verifyIdentity:verifyFirebaseIdentity,accounts:env?.ACCOUNT_API_ENABLED==='true'&&env?.DB?d1Accounts(env.DB):undefined,eventStore:env?.DB&&env?.EVENT_RATE_LIMITER?d1EventStore(env.DB):undefined,eventLimiter:async request=>{const ip=request.headers.get('cf-connecting-ip');if(!ip)return false;return (await env.EVENT_RATE_LIMITER.limit({key:ip})).success;}})(request),
  scheduled:async(_event,env)=>{if(env?.DB)await d1EventStore(env.DB).prune();}
 };
