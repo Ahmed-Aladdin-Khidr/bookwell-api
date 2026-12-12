@@ -1,3 +1,4 @@
+import { directorySettings } from "../directory/d1-directory.mjs";
 import { d1Staff } from "../staff/d1-staff.mjs";
 import { d1Clinics } from "../clinics/d1-clinics.mjs";
 import validateProfile from "@aladdin/bookwell-contract/validators/profile-update";
@@ -53,6 +54,7 @@ export function d1Accounts(database, { invitationKey, now } = {}) {
   });
   return {
     ...staff,
+    ...directorySettings(database, { readUser, assertActive }),
     createClinic: clinics.createClinic,
     async createSession(identity) {
       const hash = await assertActive(identity);
