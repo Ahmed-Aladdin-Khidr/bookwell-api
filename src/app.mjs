@@ -12,6 +12,7 @@ const headers = {
 };
 function createHandler({
   directory,
+  availability,
   verifyIdentity,
   accounts,
   eventStore,
@@ -25,13 +26,17 @@ function createHandler({
         status,
         headers: { ...headers, "x-request-id": requestId, ...extraHeaders },
       });
-    const error = (code, status, extraHeaders) => reply({ code, requestId }, status, extraHeaders);
+    const error = (code, status, extraHeaders) =>
+      reply({ code, requestId }, status, extraHeaders);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.5.1" });
+      return reply({ status: "ok", contractVersion: "0.6.0" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
-      if ((request.headers.get("dnt") === "1" || request.headers.get("sec-gpc") === "1"))
+      if (
+        request.headers.get("dnt") === "1" ||
+        request.headers.get("sec-gpc") === "1"
+      )
         return new Response(null, { status: 204, headers });
       if (!request.headers.get("content-type")?.startsWith("application/json"))
         return error("invalid_events", 415);
@@ -85,6 +90,21 @@ function createHandler({
       return error("method_not_allowed", 405);
     if (request.method !== "GET" && url.search)
       return error("invalid_request", 400);
+    if (route.kind === "publicSlots") {
+      if (!availability) return error("service_not_ready", 503);
+      try {
+        return reply(
+          await availability.listPublicSlots(
+            route.slug,
+            Object.fromEntries(url.searchParams),
+          ),
+        );
+      } catch (failure) {
+        return failure instanceof ApiFailure
+          ? error(failure.code, failure.status)
+          : error("temporarily_unavailable", 503);
+      }
+    }
     if (route.kind === "directoryList" || route.kind === "publicClinic") {
       if (!directory) return error("service_not_ready", 503);
       try {
@@ -106,8 +126,11 @@ function createHandler({
     if (!verifyIdentity || !accounts) return error("service_not_ready", 503);
     if (accountLimiter) {
       try {
-        if (!(await accountLimiter(request, "request"))) return error("rate_limited", 429, { "retry-after": "60" });
-      } catch { return error("temporarily_unavailable", 503); }
+        if (!(await accountLimiter(request, "request")))
+          return error("rate_limited", 429, { "retry-after": "60" });
+      } catch {
+        return error("temporarily_unavailable", 503);
+      }
     }
     let identity;
     try {
@@ -121,8 +144,11 @@ function createHandler({
       return error("verification_required", 403);
     if (accountLimiter && request.method !== "GET") {
       try {
-        if (!(await accountLimiter(request, "write", identity))) return error("rate_limited", 429, { "retry-after": "60" });
-      } catch { return error("temporarily_unavailable", 503); }
+        if (!(await accountLimiter(request, "write", identity)))
+          return error("rate_limited", 429, { "retry-after": "60" });
+      } catch {
+        return error("temporarily_unavailable", 503);
+      }
     }
     try {
       if (url.pathname === "/v1/session")
@@ -150,6 +176,25 @@ function createHandler({
                 route.clinicId,
                 await readJson(request),
               ),
+        );
+      if (route.kind === "slots")
+        return reply(
+          request.method === "GET"
+            ? await accounts.listManagedSlots(
+                identity,
+                route.clinicId,
+                Object.fromEntries(url.searchParams),
+              )
+            : await accounts.createSlot(
+                identity,
+                route.clinicId,
+                await readJson(request),
+              ),
+          request.method === "POST" ? 201 : 200,
+        );
+      if (route.kind === "cancelSlot")
+        return reply(
+          await accounts.cancelSlot(identity, route.clinicId, route.slotId),
         );
       const pagination = {
         limit: url.searchParams.get("limit"),

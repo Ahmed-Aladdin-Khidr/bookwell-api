@@ -10,6 +10,23 @@ const fixed = new Map([
 ]);
 export function resolveRoute(path) {
   if (fixed.has(path)) return fixed.get(path);
+  const publicSlots =
+    /^\/v1\/directory\/(clinic-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/availability$/.exec(
+      path,
+    );
+  if (publicSlots)
+    return { kind: "publicSlots", slug: publicSlots[1], methods: ["GET"] };
+  const slots =
+    /^\/v1\/clinics\/([1-9][0-9]{0,15})\/slots(?:\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}))?$/.exec(
+      path,
+    );
+  if (slots) {
+    const clinicId = Number(slots[1]);
+    if (!Number.isSafeInteger(clinicId)) return null;
+    return slots[2]
+      ? { kind: "cancelSlot", clinicId, slotId: slots[2], methods: ["DELETE"] }
+      : { kind: "slots", clinicId, methods: ["GET", "POST"] };
+  }
   const publicMatch =
     /^\/v1\/directory\/(clinic-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(
       path,
