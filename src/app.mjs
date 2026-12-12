@@ -27,10 +27,10 @@ function createHandler({
     const error = (code, status) => reply({ code, requestId }, status);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.4.0" });
+      return reply({ status: "ok", contractVersion: "0.5.0" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
-      if (request.headers.get("dnt") === "1")
+      if ((request.headers.get("dnt") === "1" || request.headers.get("sec-gpc") === "1"))
         return new Response(null, { status: 204, headers });
       if (!request.headers.get("content-type")?.startsWith("application/json"))
         return error("invalid_events", 415);
