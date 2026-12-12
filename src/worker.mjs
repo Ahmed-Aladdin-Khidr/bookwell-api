@@ -1,3 +1,7 @@
 import {createApp} from './app.mjs';
-// Production adapters must be explicitly wired before authenticated features deploy.
-export default {fetch:request=>createApp()(request)};
+import {d1EventStore} from './events.mjs';
+// Bind only a dedicated Bookwell D1 database after migration/acceptance.
+export default {
+ fetch:(request,env)=>createApp({eventStore:env?.DB&&env?.EVENT_RATE_LIMITER?d1EventStore(env.DB):undefined,eventLimiter:async request=>{const ip=request.headers.get('cf-connecting-ip');if(!ip)return false;return (await env.EVENT_RATE_LIMITER.limit({key:ip})).success;}})(request),
+ scheduled:async(_event,env)=>{if(env?.DB)await d1EventStore(env.DB).prune();}
+};
