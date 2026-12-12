@@ -1,3 +1,4 @@
+import { resolveRoute } from "./routes.mjs";
 import { withCors } from "./cors.mjs";
 // Standard Request/Response handler shared by Node and the Workers deployment.
 import { validateEvents } from "./events.mjs";
@@ -25,7 +26,7 @@ function createHandler({
     const error = (code, status) => reply({ code, requestId }, status);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.2.0" });
+      return reply({ status: "ok", contractVersion: "0.3.0" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
       if (request.headers.get("dnt") === "1")
@@ -76,15 +77,12 @@ function createHandler({
         return error("temporarily_unavailable", 503);
       }
     }
-    if (!["/v1/session", "/v1/me", "/v1/clinics"].includes(url.pathname))
-      return error("not_found", 404);
-    const expected = {
-      "/v1/session": ["POST"],
-      "/v1/me": ["GET", "PATCH"],
-      "/v1/clinics": ["POST"],
-    }[url.pathname];
-    if (!expected.includes(request.method))
+    const route = resolveRoute(url.pathname);
+    if (!route) return error("not_found", 404);
+    if (!route.methods.includes(request.method))
       return error("method_not_allowed", 405);
+    if (request.method !== "GET" && url.search)
+      return error("invalid_request", 400);
     const match = /^Bearer ([^\s]+)$/.exec(
       request.headers.get("authorization") || "",
     );
@@ -107,10 +105,49 @@ function createHandler({
         return reply(
           await accounts.updateProfile(identity, await readJson(request)),
         );
-      return reply(
-        await accounts.createClinic(identity, await readJson(request)),
-        201,
-      );
+      if (route.kind === "clinics")
+        return reply(
+          await accounts.createClinic(identity, await readJson(request)),
+          201,
+        );
+      const pagination = {
+        limit: url.searchParams.get("limit"),
+        after: url.searchParams.get("after"),
+      };
+      if (route.kind === "staff")
+        return reply(
+          await accounts.getStaff(identity, route.clinicId, pagination),
+        );
+      if (route.kind === "invitations" && request.method === "GET")
+        return reply(
+          await accounts.getInvitations(identity, route.clinicId, pagination),
+        );
+      if (route.kind === "invitations")
+        return reply(
+          await accounts.createInvitation(
+            identity,
+            route.clinicId,
+            await readJson(request),
+          ),
+          201,
+        );
+      if (route.kind === "acceptInvitation")
+        return reply(
+          await accounts.acceptInvitation(identity, await readJson(request)),
+        );
+      if (route.kind === "revokeInvitation")
+        return reply(
+          await accounts.revokeInvitation(
+            identity,
+            route.clinicId,
+            route.invitationId,
+          ),
+        );
+      if (route.kind === "removeStaff")
+        return reply(
+          await accounts.removeStaff(identity, route.clinicId, route.accountId),
+        );
+      return error("not_found", 404);
     } catch (failure) {
       return failure instanceof ApiFailure
         ? error(failure.code, failure.status)

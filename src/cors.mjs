@@ -1,11 +1,5 @@
+import { resolveRoute } from "./routes.mjs";
 // Browser origins are exact, reviewed URLs. Native clients send no Origin.
-const methods = new Map([
-  ["/v1/health", ["GET"]],
-  ["/v1/session", ["POST"]],
-  ["/v1/me", ["GET", "PATCH"]],
-  ["/v1/clinics", ["POST"]],
-  ["/v1/events", ["POST"]],
-]);
 const permittedHeaders = new Set(["authorization", "content-type"]);
 export function withCors(
   handle,
@@ -38,7 +32,9 @@ export function withCors(
         .filter(Boolean);
       const valid =
         origin !== null &&
-        methods.get(new URL(request.url).pathname)?.includes(requested) &&
+        resolveRoute(new URL(request.url).pathname)?.methods.includes(
+          requested,
+        ) &&
         headers.every((header) => permittedHeaders.has(header));
       return new Response(null, {
         status: valid ? 204 : 403,

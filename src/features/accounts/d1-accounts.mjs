@@ -1,3 +1,4 @@
+import { d1Staff } from "../staff/d1-staff.mjs";
 import { d1Clinics } from "../clinics/d1-clinics.mjs";
 import validateProfile from "@aladdin/bookwell-contract/validators/profile-update";
 import { ApiFailure } from "../../errors.mjs";
@@ -10,7 +11,7 @@ export async function identityHash(uid) {
     byte.toString(16).padStart(2, "0"),
   ).join("");
 }
-export function d1Accounts(database) {
+export function d1Accounts(database, { invitationKey, now } = {}) {
   async function assertActive(identity) {
     if (!identity?.uid || identity.emailVerified !== true)
       throw new ApiFailure("verification_required", 403);
@@ -44,7 +45,14 @@ export function d1Accounts(database) {
     };
   }
   const clinics = d1Clinics(database, { readUser, assertActive });
+  const staff = d1Staff(database, {
+    readUser,
+    assertActive,
+    invitationKey,
+    now,
+  });
   return {
+    ...staff,
     createClinic: clinics.createClinic,
     async createSession(identity) {
       const hash = await assertActive(identity);
