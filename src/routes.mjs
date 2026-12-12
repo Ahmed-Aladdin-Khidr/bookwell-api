@@ -1,4 +1,6 @@
 const fixed = new Map([
+  ["/v1/appointments", { kind: "appointments", methods: ["POST"] }],
+  ["/v1/me/appointments", { kind: "myAppointments", methods: ["GET"] }],
   ["/v1/directory", { kind: "directoryList", methods: ["GET"] }],
   ["/v1/health", { kind: "health", methods: ["GET"] }],
   ["/v1/events", { kind: "events", methods: ["POST"] }],
@@ -10,6 +12,16 @@ const fixed = new Map([
 ]);
 export function resolveRoute(path) {
   if (fixed.has(path)) return fixed.get(path);
+  const myAppointment =
+    /^\/v1\/me\/appointments\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(
+      path,
+    );
+  if (myAppointment)
+    return {
+      kind: "myAppointment",
+      appointmentId: myAppointment[1],
+      methods: ["GET", "DELETE"],
+    };
   const publicSlots =
     /^\/v1\/directory\/(clinic-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/availability$/.exec(
       path,

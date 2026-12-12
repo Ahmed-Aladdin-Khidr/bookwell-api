@@ -12,7 +12,7 @@ const health = await get("/health");
 assert.equal(health.status, 200);
 assert.deepEqual(await health.json(), {
   status: "ok",
-  contractVersion: "0.6.0",
+  contractVersion: "0.7.0",
 });
 assert.match(health.headers.get("content-type"), /application\/json/);
 assert.equal(health.headers.get("cache-control"), "no-store");
@@ -124,3 +124,34 @@ if (directoryPage.clinics.length) {
 console.log(
   "Live API health, JSON, private headers, CORS, disabled accounts, invitation routing/body-only guards public directory/availability projections, private slot guards and analytics opt-out passed. No patient/account writes.",
 );
+
+// No booking records are created by deployment acceptance while account writes are gated.
+for (const [route, method] of [
+  ["/appointments", "POST"],
+  ["/me/appointments", "GET"],
+  ["/me/appointments/11111111-1111-4111-8111-111111111111", "DELETE"],
+]) {
+  assert.equal((await get(route, { method })).status, 401);
+  assert.equal(
+    (
+      await get(route, {
+        method,
+        headers: { authorization: "Bearer synthetic-invalid-token" },
+      })
+    ).status,
+    503,
+  );
+  assert.equal(
+    (
+      await get(route, {
+        method: "OPTIONS",
+        headers: {
+          origin: "https://booking.aladdinpop.com",
+          "access-control-request-method": method,
+          "access-control-request-headers": "Authorization, Content-Type",
+        },
+      })
+    ).status,
+    204,
+  );
+}
