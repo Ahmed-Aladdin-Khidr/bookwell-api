@@ -1,4 +1,8 @@
-import { accountBindingsReady, cloudflareAccountLimiter } from "./features/auth/request-limits.mjs";
+import { publicAvailability } from "./features/availability/d1-availability.mjs";
+import {
+  accountBindingsReady,
+  cloudflareAccountLimiter,
+} from "./features/auth/request-limits.mjs";
 import { publicDirectory } from "./features/directory/d1-directory.mjs";
 import { d1Accounts } from "./features/accounts/d1-accounts.mjs";
 import { createLiveFirebaseVerifier } from "./features/auth/firebase-liveness.mjs";
@@ -9,11 +13,14 @@ export default {
   fetch: (request, env) =>
     createApp({
       directory: env?.DB ? publicDirectory(env.DB) : undefined,
+      availability: env?.DB ? publicAvailability(env.DB) : undefined,
       verifyIdentity: createLiveFirebaseVerifier({
         apiKey: env?.FIREBASE_WEB_API_KEY,
       }),
       accounts:
-        env?.ACCOUNT_API_ENABLED === "true" && env?.DB && accountBindingsReady(env)
+        env?.ACCOUNT_API_ENABLED === "true" &&
+        env?.DB &&
+        accountBindingsReady(env)
           ? d1Accounts(env.DB, { invitationKey: env.INVITATION_LINK_KEY })
           : undefined,
       accountLimiter: cloudflareAccountLimiter(env),

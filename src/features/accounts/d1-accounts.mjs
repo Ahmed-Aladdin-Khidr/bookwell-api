@@ -1,3 +1,4 @@
+import { d1Availability } from "../availability/d1-availability.mjs";
 import { directorySettings } from "../directory/d1-directory.mjs";
 import { d1Staff } from "../staff/d1-staff.mjs";
 import { d1Clinics } from "../clinics/d1-clinics.mjs";
@@ -54,6 +55,12 @@ export function d1Accounts(database, { invitationKey, now } = {}) {
   });
   return {
     ...staff,
+    ...d1Availability(database, {
+      readUser,
+      assertActive,
+      hashIdentity: identityHash,
+      now,
+    }),
     ...directorySettings(database, { readUser, assertActive }),
     createClinic: clinics.createClinic,
     async createSession(identity) {
