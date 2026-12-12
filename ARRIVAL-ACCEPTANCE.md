@@ -1,0 +1,10 @@
+# Patient arrival and receptionist check-in
+
+This feature does not imply live queue, notifications, video admission or production write activation.
+
+- Patient arrival is an explicit owned appointment operation, not a status supplied by a client. Require confirmPresent=true, physical clinic kind, scheduled status and the appointment's clinic-local calendar day. Preserve the first timestamp under retries; a confirmed check-in may be returned without mutation.
+- Receptionist/owner check-in independently verifies presence; it does not depend on the patient pressing arrival. Require fresh staff authorization in the write, a current assigned practitioner, a non-revoked patient, physical clinic kind and the appointment's clinic-local day. scheduled -> checked_in only; repeat checked_in returns original timestamp. Cancellation/consultation races cannot be overwritten.
+- Staff schedule input uses UTC from/until boundaries of the selected clinic-local day, max seven days and50 items. Owners/receptionists see the clinic; a practitioner only their own appointments. Patients/outsiders and revoked staff are denied. Bound chronological cursor and reject unknown identity-bearing query input.
+- Minimum patient contact is a separate strict StaffAppointment response. Never embed it in PatientAppointment, public clinic availability, public/live queue or analytics. Shared profile details are shown only to authorized staff for a consented booking. No medical records are introduced.
+- Optional nullable arrivalRequestedAt/checkedInAt preserve compatibility with deployed pre-arrival clients. Updated backend must emit both; timestamps/status are server-owned.
+- Backend acceptance must cover SQLite transitions, role/ownership/isolation, day boundaries/DST, explicit consent, idempotency, atomic revocation/cancellation races and no-contact public projections. UI acceptance must cover private identity disposal, meaningful retry, EN/AR/mobile, deliberate confirmations and per-platform categorical analytics opt-out. Real provider/migration and deployment acceptance remain required.

@@ -30,7 +30,7 @@ function createHandler({
       reply({ code, requestId }, status, extraHeaders);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.7.1" });
+      return reply({ status: "ok", contractVersion: "0.8.0" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
       if (
@@ -171,6 +171,31 @@ function createHandler({
       if (url.pathname === "/v1/me" && request.method === "PATCH")
         return reply(
           await accounts.updateProfile(identity, await readJson(request)),
+        );
+      if (route.kind === "arrival")
+        return reply(
+          await accounts.requestAppointmentArrival(
+            identity,
+            route.appointmentId,
+            await readJson(request),
+          ),
+        );
+      if (route.kind === "checkIn")
+        return reply(
+          await accounts.confirmAppointmentCheckIn(
+            identity,
+            route.clinicId,
+            route.appointmentId,
+            await readJson(request),
+          ),
+        );
+      if (route.kind === "clinicAppointments")
+        return reply(
+          await accounts.getClinicAppointments(
+            identity,
+            route.clinicId,
+            Object.fromEntries(url.searchParams),
+          ),
         );
       if (route.kind === "appointments")
         return reply(

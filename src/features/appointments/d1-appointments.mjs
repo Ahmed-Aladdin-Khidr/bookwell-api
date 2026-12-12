@@ -1,32 +1,15 @@
-import validateCreate from "@aladdin/bookwell-contract/validators/appointment-create";
 import validateAppointment from "@aladdin/bookwell-contract/validators/patient-appointment";
+import {
+  activePractitioner,
+  appointmentColumns as columns,
+  projectPatientAppointment as projected,
+} from "./appointment-projection.mjs";
+import validateCreate from "@aladdin/bookwell-contract/validators/appointment-create";
 import validatePage from "@aladdin/bookwell-contract/validators/patient-appointment-page";
 import { ApiFailure } from "../../errors.mjs";
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const activeStates = "('scheduled','checked_in','in_consultation')";
-const activePractitioner =
-  "EXISTS (SELECT 1 FROM clinic_memberships m WHERE m.clinic_id=s.clinic_id AND m.account_id=s.practitioner_id AND m.role IN ('practitioner','dentist')) AND NOT EXISTS (SELECT 1 FROM deleted_identities d WHERE d.identity_hash=s.practitioner_identity_hash)";
-const columns = `a.id,a.slot_id AS slotId,a.clinic_snapshot,a.practitioner_snapshot,a.starts_at AS startsAt,a.ends_at AS endsAt,a.kind,a.status,CASE WHEN ${activePractitioner} THEN 1 ELSE 0 END AS practitionerAvailable`;
-function projected(row) {
-  try {
-    const result = {
-      id: row.id,
-      slotId: row.slotId,
-      clinic: JSON.parse(row.clinic_snapshot),
-      practitioner: JSON.parse(row.practitioner_snapshot),
-      startsAt: row.startsAt,
-      endsAt: row.endsAt,
-      kind: row.kind,
-      status: row.status,
-      practitionerAvailable: row.practitionerAvailable === 1,
-    };
-    if (!validateAppointment(result)) throw Error();
-    return result;
-  } catch {
-    throw new ApiFailure("temporarily_unavailable", 503);
-  }
-}
 function encode(pair) {
   return btoa(JSON.stringify(pair))
     .replaceAll("+", "-")

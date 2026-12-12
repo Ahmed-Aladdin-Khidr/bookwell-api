@@ -12,6 +12,28 @@ const fixed = new Map([
 ]);
 export function resolveRoute(path) {
   if (fixed.has(path)) return fixed.get(path);
+  const arrival =
+    /^\/v1\/me\/appointments\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/arrival$/.exec(
+      path,
+    );
+  if (arrival)
+    return { kind: "arrival", appointmentId: arrival[1], methods: ["POST"] };
+  const reception =
+    /^\/v1\/clinics\/([1-9][0-9]{0,15})\/appointments(?:\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/check-in)?$/.exec(
+      path,
+    );
+  if (reception) {
+    const clinicId = Number(reception[1]);
+    if (!Number.isSafeInteger(clinicId)) return null;
+    return reception[2]
+      ? {
+          kind: "checkIn",
+          clinicId,
+          appointmentId: reception[2],
+          methods: ["POST"],
+        }
+      : { kind: "clinicAppointments", clinicId, methods: ["GET"] };
+  }
   const myAppointment =
     /^\/v1\/me\/appointments\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(
       path,
