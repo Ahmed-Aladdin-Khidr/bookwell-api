@@ -30,7 +30,7 @@ function createHandler({
       reply({ code, requestId }, status, extraHeaders);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.7.0" });
+      return reply({ status: "ok", contractVersion: "0.7.1" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
       if (
@@ -90,6 +90,19 @@ function createHandler({
       return error("method_not_allowed", 405);
     if (request.method !== "GET" && url.search)
       return error("invalid_request", 400);
+    if (route.kind === "publicSlot") {
+      if (url.search) return error("invalid_request", 400);
+      if (!availability) return error("service_not_ready", 503);
+      try {
+        return reply(
+          await availability.getPublicSlot(route.slug, route.slotId),
+        );
+      } catch (failure) {
+        return failure instanceof ApiFailure
+          ? error(failure.code, failure.status)
+          : error("temporarily_unavailable", 503);
+      }
+    }
     if (route.kind === "publicSlots") {
       if (!availability) return error("service_not_ready", 503);
       try {

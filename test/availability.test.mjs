@@ -708,3 +708,86 @@ test("rejoining or regaining practitioner role never republishes previously with
     "cancelled",
   );
 });
+
+test("exact public slot lookup rechecks publication, time, assignment and revocation without identity access", async (t) => {
+  for (const unavailable of [
+    "private",
+    "booked",
+    "cancelled",
+    "past",
+    "horizon",
+    "membership",
+    "revoked",
+    "wrong-clinic",
+  ]) {
+    const f = await fixture(t),
+      cid = f.clinic.clinicId;
+    await f.publish();
+    const slot = await f.accounts.createSlot(who(), cid, f.input());
+    const publicSlot = await f.availability.getPublicSlot(
+      f.clinic.slug,
+      slot.id,
+    );
+    assert.equal(publicSlot.id, slot.id);
+    assert.doesNotMatch(
+      JSON.stringify(publicSlot),
+      /practitionerId|patient|@example|PRIVATE|requestId/,
+    );
+    if (unavailable === "private")
+      await f.accounts.updateClinicDirectorySettings(who(), cid, {
+        published: false,
+      });
+    if (["booked", "cancelled"].includes(unavailable))
+      f.sqlite
+        .prepare("UPDATE appointment_slots SET status=? WHERE id=?")
+        .run(unavailable, slot.id);
+    if (unavailable === "past") f.setNow(slot.startsAt + 1);
+    if (unavailable === "horizon") f.setNow(slot.startsAt - 90 * 86400000 - 1);
+    if (unavailable === "membership")
+      f.sqlite
+        .prepare(
+          "DELETE FROM clinic_memberships WHERE clinic_id=? AND account_id=?",
+        )
+        .run(cid, f.users.doc.id);
+    if (unavailable === "revoked")
+      f.sqlite
+        .prepare("INSERT INTO deleted_identities(identity_hash) VALUES(?)")
+        .run(await identityHash("doc"));
+    const slug =
+      unavailable === "wrong-clinic"
+        ? "clinic-11111111-1111-4111-8111-111111111111"
+        : f.clinic.slug;
+    await reject(
+      () => f.availability.getPublicSlot(slug, slot.id),
+      "slot_not_found",
+    );
+  }
+});
+
+test("exact public slot HTTP route is bearer-free, no-store and rejects query injection", async (t) => {
+  const f = await fixture(t);
+  await f.publish();
+  const slot = await f.accounts.createSlot(who(), f.clinic.clinicId, f.input());
+  let identityReads = 0;
+  const app = createApp({
+    availability: f.availability,
+    verifyIdentity: async () => {
+      identityReads++;
+      throw Error("must not authenticate public lookup");
+    },
+  });
+  const url = `https://api.booking.aladdinpop.com/v1/directory/${f.clinic.slug}/availability/${slot.id}`;
+  const response = await app(
+    new Request(url, { headers: { origin: "https://booking.aladdinpop.com" } }),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(
+    response.headers.get("access-control-allow-origin"),
+    "https://booking.aladdinpop.com",
+  );
+  assert.equal((await response.json()).id, slot.id);
+  assert.equal((await app(new Request(url + "?patientId=7"))).status, 400);
+  assert.equal((await app(new Request(url, { method: "POST" }))).status, 405);
+  assert.equal(identityReads, 0);
+});

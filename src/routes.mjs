@@ -22,6 +22,17 @@ export function resolveRoute(path) {
       appointmentId: myAppointment[1],
       methods: ["GET", "DELETE"],
     };
+  const publicSlot =
+    /^\/v1\/directory\/(clinic-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/availability\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(
+      path,
+    );
+  if (publicSlot)
+    return {
+      kind: "publicSlot",
+      slug: publicSlot[1],
+      slotId: publicSlot[2],
+      methods: ["GET"],
+    };
   const publicSlots =
     /^\/v1\/directory\/(clinic-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/availability$/.exec(
       path,
