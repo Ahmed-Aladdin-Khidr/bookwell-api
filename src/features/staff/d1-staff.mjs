@@ -197,6 +197,47 @@ export function d1Staff(
       await owner(identity, clinicId);
       return { done: true };
     },
+    async previewInvitation(identity, body) {
+      if (!validateAccept(body))
+        throw new ApiFailure("invalid_invitation", 400);
+      const user = await readUser(identity);
+      const recipientHash = await assertActive(identity);
+      const digest = await tokenHash(body.token);
+      const row = await database
+        .prepare(
+          "SELECT i.creator_id,a.firebase_uid FROM staff_invitations i JOIN accounts a ON a.id=i.creator_id WHERE i.token_hash=?",
+        )
+        .bind(digest)
+        .first();
+      if (!row) throw new ApiFailure("invitation_unavailable", 404);
+      let issuerHash;
+      try {
+        issuerHash = await assertActive({
+          uid: row.firebase_uid,
+          emailVerified: true,
+        });
+      } catch (failure) {
+        if (failure instanceof ApiFailure)
+          throw new ApiFailure("invitation_unavailable", 404);
+        throw failure;
+      }
+      const preview = await database
+        .prepare(
+          "SELECT i.clinic_id AS clinicId,c.name AS clinicName,i.role,i.expires_at AS expiresAt,i.status FROM staff_invitations i JOIN clinics c ON c.id=i.clinic_id WHERE i.token_hash=? AND i.email=? AND i.expires_at>? AND (i.status='pending' OR (i.status='accepted' AND i.accepted_account_id=? AND EXISTS (SELECT 1 FROM clinic_memberships current WHERE current.clinic_id=i.clinic_id AND current.account_id=?))) AND EXISTS (SELECT 1 FROM clinic_memberships owner WHERE owner.clinic_id=i.clinic_id AND owner.account_id=i.creator_id AND owner.is_owner=1) AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash IN (?,?))",
+        )
+        .bind(
+          digest,
+          normalizedEmail(identity.email),
+          now(),
+          user.id,
+          user.id,
+          recipientHash,
+          issuerHash,
+        )
+        .first();
+      if (!preview) throw new ApiFailure("invitation_unavailable", 404);
+      return { ...preview };
+    },
     async acceptInvitation(identity, body) {
       if (!validateAccept(body))
         throw new ApiFailure("invalid_invitation", 400);

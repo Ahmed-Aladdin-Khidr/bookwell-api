@@ -131,6 +131,10 @@ function createHandler({
           ),
           201,
         );
+      if (route.kind === "previewInvitation")
+        return reply(
+          await accounts.previewInvitation(identity, await readJson(request)),
+        );
       if (route.kind === "acceptInvitation")
         return reply(
           await accounts.acceptInvitation(identity, await readJson(request)),

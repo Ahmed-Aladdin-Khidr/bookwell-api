@@ -4,6 +4,7 @@ const fixed = new Map([
   ["/v1/session", { kind: "session", methods: ["POST"] }],
   ["/v1/me", { kind: "me", methods: ["GET", "PATCH"] }],
   ["/v1/clinics", { kind: "clinics", methods: ["POST"] }],
+  ["/v1/invitations/preview", { kind: "previewInvitation", methods: ["POST"] }],
   ["/v1/invitations/accept", { kind: "acceptInvitation", methods: ["POST"] }],
 ]);
 export function resolveRoute(path) {
