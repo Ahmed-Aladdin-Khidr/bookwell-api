@@ -15,3 +15,9 @@ Rate-limit deployment follows [Cloudflare’s documented binding](https://develo
 The auth feature verifies RS256 ID-token signatures with `jose` using a fixed Google JWKS endpoint, the exact Bookwell issuer/audience, expiry, issued/authentication times, subject and supported Google/password provider. It returns identity only; token role/clinic claims never grant access. Unverified emails stay subject to the server verification gate. See [Firebase’s verification requirements](https://firebase.google.com/docs/auth/admin/verify-id-tokens).
 
 Signature verification alone does not detect every revoked/deleted Firebase account immediately. Production launch still requires deleted-identity/tombstone handling and a revocation/identity-liveness strategy with persistence, plus real-token acceptance. Storage is not yet wired, so account endpoints continue to fail closed rather than create a second live account database.
+
+## Durable account/profile feature
+
+The D1 adapter registers verified Firebase UIDs idempotently, keeps email-matching identities separate, preserves edited profile fields across sign-in, and stores validated EN/AR name/phone/language updates. A hashed deleted-identity marker blocks stale-token recreation. The Node HTTP adapter forwards real POST/PATCH bodies to the same core used by Workers. Intake enforces media type, byte size and a read deadline; errors stay categorical.
+
+This is not a production cutover. Worker account storage requires `ACCOUNT_API_ENABLED=true` in addition to the dedicated database and applied migrations. It defaults off while the existing WordPress/MySQL data remains authoritative. Clinic memberships/domain operations, real-token/liveness/revocation acceptance, data migration/rollback and per-platform analytics are still release gates. New accounts currently return an empty clinic list until the independent clinic feature is implemented; never enable this against an incomplete migration.
