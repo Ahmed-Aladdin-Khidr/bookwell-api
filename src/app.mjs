@@ -32,7 +32,7 @@ function createHandler({
       reply({ code, requestId }, status, extraHeaders);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.11.0" });
+      return reply({ status: "ok", contractVersion: "0.11.1" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
       if (
@@ -230,6 +230,16 @@ function createHandler({
             identity,
             route.notificationId,
             await readJson(request),
+          ),
+        );
+      }
+      if (route.kind === "staffAppointment") {
+        if (url.search) return error("invalid_request", 400);
+        return reply(
+          await accounts.getClinicAppointment(
+            identity,
+            route.clinicId,
+            route.appointmentId,
           ),
         );
       }
