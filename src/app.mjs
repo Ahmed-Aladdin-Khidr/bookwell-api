@@ -107,8 +107,10 @@ function createHandler({
         return reply(
           await accounts.updateProfile(identity, await readJson(request)),
         );
-      // Workspace transactions arrive in their own feature.
-      return error("not_implemented", 501);
+      return reply(
+        await accounts.createClinic(identity, await readJson(request)),
+        201,
+      );
     } catch (failure) {
       return failure instanceof ApiFailure
         ? error(failure.code, failure.status)

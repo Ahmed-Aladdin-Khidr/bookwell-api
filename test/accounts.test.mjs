@@ -13,7 +13,10 @@ const who = (uid = "one") => ({
   name: "Synthetic member",
 });
 function fixture(t) {
-  const db = sqliteD1(["migrations/0002_accounts.sql"]);
+  const db = sqliteD1([
+    "migrations/0002_accounts.sql",
+    "migrations/0003_clinic_workspaces.sql",
+  ]);
   t.after(db.close);
   return { ...db, accounts: d1Accounts(db.database) };
 }

@@ -1,3 +1,4 @@
+import { d1Clinics } from "../clinics/d1-clinics.mjs";
 import validateProfile from "@aladdin/bookwell-contract/validators/profile-update";
 import { ApiFailure } from "../../errors.mjs";
 export async function identityHash(uid) {
@@ -42,7 +43,9 @@ export function d1Accounts(database) {
       language: row.language,
     };
   }
+  const clinics = d1Clinics(database, { readUser, assertActive });
   return {
+    createClinic: clinics.createClinic,
     async createSession(identity) {
       const hash = await assertActive(identity);
       if (
@@ -64,10 +67,12 @@ export function d1Accounts(database) {
           hash,
         )
         .run();
-      return { user: await readUser(identity), clinics: [] };
+      const user = await readUser(identity);
+      return { user, clinics: await clinics.memberships(user) };
     },
     async getAccount(identity) {
-      return { user: await readUser(identity), clinics: [] };
+      const user = await readUser(identity);
+      return { user, clinics: await clinics.memberships(user) };
     },
     async updateProfile(identity, body) {
       if (!validateProfile(body)) throw new ApiFailure("invalid_profile", 400);
