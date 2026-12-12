@@ -1,6 +1,6 @@
 {
   "name": "bookwell-api",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,7 +15,7 @@
     "smoke:deployed": "node tools/smoke-deployed.mjs"
   },
   "dependencies": {
-    "@aladdin/bookwell-contract": "github:Ahmed-Aladdin-Khidr/bookwell-sdk#72c00de1fef8579e39e4a8d3990b0098d869a64e",
+    "@aladdin/bookwell-contract": "github:Ahmed-Aladdin-Khidr/bookwell-sdk#4bad89079ab2ce046bb0bcd1a28e7fae4a62f24d",
     "@js-temporal/polyfill": "0.5.1",
     "jose": "6.3.1"
   },

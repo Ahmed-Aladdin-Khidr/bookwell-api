@@ -94,6 +94,18 @@ export function d1Reception(
     return { actor, record: staffProjection(row, actor) };
   }
   return {
+    async getClinicAppointment(identity, clinicId, id) {
+      const { actor } = await staffOwned(identity, clinicId, id);
+      const current = await database
+        .prepare(
+          `SELECT ${staffColumns} ${staffJoin} WHERE a.id=? AND a.clinic_id=? AND ${staffScope} AND NOT EXISTS(SELECT 1 FROM deleted_identities WHERE identity_hash=a.patient_identity_hash)`,
+        )
+        .bind(id, clinicId, actor.id, actor.hash)
+        .first();
+      await recheck(identity, clinicId, actor);
+      if (!current) throw new ApiFailure("appointment_not_found", 404);
+      return staffProjection(current, actor);
+    },
     async requestAppointmentArrival(identity, id, input) {
       if (!validateArrival(input)) throw new ApiFailure("invalid_arrival", 400);
       const record = await appointments.getMyAppointment(identity, id);

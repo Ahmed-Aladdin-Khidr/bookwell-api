@@ -25,6 +25,21 @@ export function resolveRoute(path) {
       ? { kind: "notificationRead", notificationId, methods: ["POST"] }
       : null;
   }
+  const staffAppointment =
+    /^\/v1\/clinics\/([1-9][0-9]{0,15})\/appointments\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(
+      path,
+    );
+  if (staffAppointment) {
+    const clinicId = Number(staffAppointment[1]);
+    return Number.isSafeInteger(clinicId)
+      ? {
+          kind: "staffAppointment",
+          clinicId,
+          appointmentId: staffAppointment[2],
+          methods: ["GET"],
+        }
+      : null;
+  }
   const staffQueue = /^\/v1\/clinics\/([1-9][0-9]{0,15})\/queue$/.exec(path);
   if (staffQueue) {
     const clinicId = Number(staffQueue[1]);

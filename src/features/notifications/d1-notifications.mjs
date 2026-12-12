@@ -4,7 +4,7 @@ import validateRead from "@aladdin/bookwell-contract/validators/notification-rea
 import { ApiFailure } from "../../errors.mjs";
 const joins = `FROM notification_recipients n JOIN notification_events e ON e.id=n.event_id JOIN appointments a ON a.id=e.appointment_id JOIN appointment_slots s ON s.id=a.slot_id JOIN clinics c ON c.id=a.clinic_id LEFT JOIN clinic_directory_profiles p ON p.clinic_id=c.id`;
 const eligible = `n.account_id=? AND NOT EXISTS(SELECT 1 FROM deleted_identities WHERE identity_hash=?) AND NOT EXISTS(SELECT 1 FROM deleted_identities WHERE identity_hash=a.patient_identity_hash) AND(a.patient_id=? OR EXISTS(SELECT 1 FROM clinic_memberships m WHERE m.account_id=? AND m.clinic_id=a.clinic_id AND(m.is_owner=1 OR m.role='receptionist' OR(m.role IN ('practitioner','dentist')AND m.account_id=s.practitioner_id))))`;
-const columns = `n.id,e.kind,e.occurred_at AS occurredAt,n.read_at AS readAt,e.appointment_id AS appointmentId,c.id AS clinicId,c.name AS clinicName,COALESCE(json_extract(p.profile_json,'$.nameAr'),'') AS clinicNameAr`;
+const columns = `n.id,e.kind,e.occurred_at AS occurredAt,n.read_at AS readAt,e.appointment_id AS appointmentId,c.id AS clinicId,CASE WHEN a.patient_id=n.account_id THEN json_extract(a.clinic_snapshot,'$.name') ELSE c.name END AS clinicName,CASE WHEN a.patient_id=n.account_id THEN COALESCE(json_extract(a.clinic_snapshot,'$.nameAr'),'') ELSE COALESCE(json_extract(p.profile_json,'$.nameAr'),'') END AS clinicNameAr`;
 const encode = (value) =>
   btoa(JSON.stringify(value))
     .replaceAll("+", "-")
