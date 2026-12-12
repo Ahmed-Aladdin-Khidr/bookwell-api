@@ -56,3 +56,5 @@ test('GPC opt-out skips validation, rate limiting and database storage', async()
  const response=await handle(new Request('https://api.example.invalid/v1/events',{method:'POST',headers:{'sec-gpc':'1','content-type':'application/json'},body:'invalid-sensitive-data-not-collected'}));
  assert.equal(response.status,204);assert.equal(calls,0);
 });
+
+test('account exit verification checks and app errors use shared categories only',()=>{for(const [screen,action,event] of [['profile','sign_out','action_success'],['verification','check_verification','action_success'],['app',undefined,'app_error']]){const input={...sample(),screen,action,event};assert.equal(validateEvents({events:[input]})[0].screen,screen);assert.throws(()=>validateEvents({events:[{...input,message:'private provider error'}]}));}});
