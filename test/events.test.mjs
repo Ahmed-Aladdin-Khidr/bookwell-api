@@ -43,3 +43,16 @@ test('Workers event collection fails closed without the required deployment bind
  assert.equal((await worker.fetch(request(),{DB:{}})).status,503);
  assert.equal((await worker.fetch(request(),{DB:{},EVENT_RATE_LIMITER:{limit:async()=>({success:true})}})).status,429);
 });
+
+test('discovery/publication categories reach only categorical D1 columns', async()=>{
+ const event={...sample(),event:'action_success',screen:'clinic_publication',action:'publish_clinic',outcome:'success'};let values;
+ await d1EventStore({prepare:()=>({bind:(...args)=>{values=args;return args;}}),batch:async()=>{}}).append([event]);
+ assert.equal(values[3],'clinic_publication');assert.equal(values[10],'publish_clinic');
+ for(const key of ['clinicId','slug','specialty','filter','inviteToken'])assert.throws(()=>validateEvents({events:[{...event,[key]:'private'}]}));
+});
+test('GPC opt-out skips validation, rate limiting and database storage', async()=>{
+ const {createApp}=await import('../src/app.mjs');let calls=0;
+ const handle=createApp({eventStore:{append:async()=>calls++},eventLimiter:async()=>{calls++;return true;}});
+ const response=await handle(new Request('https://api.example.invalid/v1/events',{method:'POST',headers:{'sec-gpc':'1','content-type':'application/json'},body:'invalid-sensitive-data-not-collected'}));
+ assert.equal(response.status,204);assert.equal(calls,0);
+});
