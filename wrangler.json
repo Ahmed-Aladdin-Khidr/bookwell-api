@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bookwell-api",
+  "main": "src/worker.mjs",
+  "account_id": "0a5d47483e3cd5cbe0cd31f6b93fbd48",
+  "compatibility_date": "2026-12-12",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{"pattern": "api.booking.aladdinpop.com", "custom_domain": true}],
+  "vars": {"ACCOUNT_API_ENABLED": "false"},
+  "d1_databases": [{"binding": "DB", "database_name": "bookwell-api", "database_id": "d4aea47c-0bf6-4a25-b2d1-7b851e63044c", "migrations_dir": "migrations"}],
+  "ratelimits": [{"name": "EVENT_RATE_LIMITER", "namespace_id": "6012121", "simple": {"limit": 60, "period": 60}}],
+  "triggers": {"crons": ["17 3 * * *"]},
+  "observability": {"enabled": false}
+}
