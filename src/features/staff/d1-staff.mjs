@@ -245,14 +245,14 @@ export function d1Staff(
       await database.batch([
         database
           .prepare(
-            `INSERT INTO clinic_memberships (clinic_id,account_id,role,is_owner) SELECT clinic_id,?,role,0 FROM staff_invitations WHERE ${eligible} ON CONFLICT(clinic_id,account_id) DO UPDATE SET role=excluded.role WHERE clinic_memberships.is_owner=0`,
+            `INSERT INTO clinic_memberships (clinic_id,account_id,role,is_owner) SELECT clinic_id,?,role,0 FROM staff_invitations WHERE ${eligible} AND NOT EXISTS (SELECT 1 FROM staff_invitations newer WHERE newer.clinic_id=staff_invitations.clinic_id AND newer.accepted_account_id=? AND newer.status='accepted' AND newer.order_id>staff_invitations.order_id) ON CONFLICT(clinic_id,account_id) DO UPDATE SET role=excluded.role WHERE clinic_memberships.is_owner=0`,
           )
-          .bind(user.id, ...bindings),
+          .bind(user.id, ...bindings, user.id),
         database
           .prepare(
-            `UPDATE staff_invitations SET status='accepted',accepted_account_id=? WHERE ${eligible}`,
+            `UPDATE staff_invitations SET status='accepted',accepted_account_id=? WHERE ${eligible} AND EXISTS (SELECT 1 FROM clinic_memberships m WHERE m.clinic_id=staff_invitations.clinic_id AND m.account_id=?)`,
           )
-          .bind(user.id, ...bindings),
+          .bind(user.id, ...bindings, user.id),
       ]);
       const accepted = await database
         .prepare(

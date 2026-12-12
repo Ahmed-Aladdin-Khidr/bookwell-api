@@ -179,6 +179,28 @@ test("concurrent replay cannot override a subsequently accepted role", async (t)
     "receptionist",
   );
 });
+test("accepting an older invitation after a newer one cannot change the newer role", async (t) => {
+  const { accounts, clinic } = await fixture(t);
+  const older = await accounts.createInvitation(
+    who(),
+    clinic.clinicId,
+    payload("synthetic-invite-older", "practitioner"),
+  );
+  const newer = await accounts.createInvitation(
+    who(),
+    clinic.clinicId,
+    payload("synthetic-invite-newer", "receptionist"),
+  );
+  await accounts.acceptInvitation(who("recipient"), { token: newer.token });
+  const result = await accounts.acceptInvitation(who("recipient"), {
+    token: older.token,
+  });
+  assert.equal(result.role, "receptionist");
+  assert.equal(
+    (await accounts.getAccount(who("recipient"))).clinics[0].role,
+    "receptionist",
+  );
+});
 test("offboarding revokes accepted and pending links without deleting accounts or other clinics", async (t) => {
   const { accounts, users, clinic } = await fixture(t);
   const accepted = await accounts.createInvitation(
