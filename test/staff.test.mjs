@@ -449,6 +449,41 @@ test("routes share preflight methods, isolate owner authority and reject URL-car
     ).status,
     403,
   );
+  const preview = await send(
+    "/invitations/preview",
+    "POST",
+    { token: created.token },
+    "recipient",
+  );
+  assert.equal(preview.status, 200);
+  assert.equal((await preview.json()).clinicName, "Synthetic clinic");
+  assert.equal(preview.headers.get("cache-control"), "no-store");
+  assert.equal(
+    (await send("/invitations/preview", "GET", undefined, "recipient")).status,
+    405,
+  );
+  assert.equal(
+    (
+      await send(
+        "/invitations/preview?token=" + created.token,
+        "POST",
+        { token: created.token },
+        "recipient",
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await send(
+        "/invitations/preview",
+        "POST",
+        { token: created.token },
+        "other",
+      )
+    ).status,
+    404,
+  );
   const accepted = await send(
     "/invitations/accept",
     "POST",
@@ -489,4 +524,119 @@ test("routes share preflight methods, isolate owner authority and reject URL-car
     ),
   );
   assert.equal(preflight.status, 204);
+});
+test("recipient preview reveals the actual clinic without creating membership or accepting", async (t) => {
+  const { accounts, sqlite, clinic } = await fixture(t);
+  const created = await accounts.createInvitation(
+    who(),
+    clinic.clinicId,
+    payload(),
+  );
+  const before = sqlite.prepare("SELECT * FROM staff_invitations").all();
+  const preview = await accounts.previewInvitation(who("recipient"), {
+    token: created.token,
+  });
+  assert.deepEqual(preview, {
+    clinicId: clinic.clinicId,
+    clinicName: "Synthetic clinic",
+    role: "receptionist",
+    status: "pending",
+    expiresAt: created.invitation.expiresAt,
+  });
+  assert.deepEqual(
+    sqlite.prepare("SELECT * FROM staff_invitations").all(),
+    before,
+  );
+  assert.equal((await accounts.getAccount(who("recipient"))).clinics.length, 0);
+  assert.equal(JSON.stringify(preview).includes(created.token), false);
+  await rejectCode(
+    () => accounts.previewInvitation(who("other"), { token: created.token }),
+    "invitation_unavailable",
+  );
+  await rejectCode(
+    () => accounts.previewInvitation(who("recipient"), { token: "invalid" }),
+    "invalid_invitation",
+  );
+});
+test("preview refuses expired, revoked and removed-owner invitations", async (t) => {
+  const { accounts, clinic, setTime, sqlite } = await fixture(t);
+  const created = await accounts.createInvitation(
+    who(),
+    clinic.clinicId,
+    payload(),
+  );
+  setTime(created.invitation.expiresAt);
+  await rejectCode(
+    () =>
+      accounts.previewInvitation(who("recipient"), { token: created.token }),
+    "invitation_unavailable",
+  );
+  setTime(1800000000000);
+  sqlite
+    .prepare("UPDATE clinic_memberships SET is_owner=0 WHERE clinic_id=?")
+    .run(clinic.clinicId);
+  await rejectCode(
+    () =>
+      accounts.previewInvitation(who("recipient"), { token: created.token }),
+    "invitation_unavailable",
+  );
+  sqlite
+    .prepare("UPDATE clinic_memberships SET is_owner=1 WHERE clinic_id=?")
+    .run(clinic.clinicId);
+  await accounts.revokeInvitation(
+    who(),
+    clinic.clinicId,
+    created.invitation.id,
+  );
+  await rejectCode(
+    () =>
+      accounts.previewInvitation(who("recipient"), { token: created.token }),
+    "invitation_unavailable",
+  );
+});
+test("accepted preview stays bound to its account and cannot reveal an offboarded membership", async (t) => {
+  const { accounts, clinic, users } = await fixture(t);
+  const created = await accounts.createInvitation(
+    who(),
+    clinic.clinicId,
+    payload(),
+  );
+  await accounts.acceptInvitation(who("recipient"), { token: created.token });
+  assert.equal(
+    (
+      await accounts.previewInvitation(who("recipient"), {
+        token: created.token,
+      })
+    ).status,
+    "accepted",
+  );
+  await rejectCode(
+    () => accounts.previewInvitation(who("twin"), { token: created.token }),
+    "invitation_unavailable",
+  );
+  await accounts.removeStaff(who(), clinic.clinicId, users.recipient.id);
+  await rejectCode(
+    () =>
+      accounts.previewInvitation(who("recipient"), { token: created.token }),
+    "invitation_unavailable",
+  );
+});
+
+test("preview denies tombstoned issuers and recipients", async (t) => {
+  for (const uid of ["owner", "recipient"]) {
+    const { accounts, sqlite, clinic } = await fixture(t);
+    const created = await accounts.createInvitation(
+      who(),
+      clinic.clinicId,
+      payload(),
+    );
+    sqlite
+      .prepare("INSERT INTO deleted_identities(identity_hash) VALUES (?)")
+      .run(await identityHash(uid));
+    await rejectCode(
+      () =>
+        accounts.previewInvitation(who("recipient"), { token: created.token }),
+      uid === "owner" ? "invitation_unavailable" : "identity_revoked",
+    );
+  }
 });
