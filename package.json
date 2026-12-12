@@ -1,0 +1,1 @@
+{"name":"bookwell-api","version":"0.1.0","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node src/node-server.mjs","test":"node --test"}}
