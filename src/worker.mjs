@@ -1,12 +1,14 @@
 import { d1Accounts } from "./features/accounts/d1-accounts.mjs";
-import { verifyFirebaseIdentity } from "./features/auth/firebase-identity.mjs";
+import { createLiveFirebaseVerifier } from "./features/auth/firebase-liveness.mjs";
 import { createApp } from "./app.mjs";
 import { d1EventStore } from "./events.mjs";
 // Bind only a dedicated Bookwell D1 database after migration/acceptance.
 export default {
   fetch: (request, env) =>
     createApp({
-      verifyIdentity: verifyFirebaseIdentity,
+      verifyIdentity: createLiveFirebaseVerifier({
+        apiKey: env?.FIREBASE_WEB_API_KEY,
+      }),
       accounts:
         env?.ACCOUNT_API_ENABLED === "true" && env?.DB
           ? d1Accounts(env.DB, { invitationKey: env.INVITATION_LINK_KEY })

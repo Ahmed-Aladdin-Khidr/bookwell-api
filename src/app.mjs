@@ -91,7 +91,9 @@ function createHandler({
     let identity;
     try {
       identity = await verifyIdentity(match[1]);
-    } catch {
+    } catch (failure) {
+      if (failure instanceof ApiFailure && failure.status === 503)
+        return error(failure.code, 503);
       return error("sign_in_required", 401);
     }
     if (!identity?.uid || identity.emailVerified !== true)
