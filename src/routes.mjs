@@ -1,4 +1,5 @@
 const fixed = new Map([
+  ["/v1/me/notifications", { kind: "notifications", methods: ["GET"] }],
   ["/v1/platform/access", { kind: "platformAccess", methods: ["GET"] }],
   ["/v1/platform/overview", { kind: "platformOverview", methods: ["GET"] }],
   ["/v1/platform/clinics", { kind: "platformClinics", methods: ["GET"] }],
@@ -16,6 +17,14 @@ const fixed = new Map([
 ]);
 export function resolveRoute(path) {
   if (fixed.has(path)) return fixed.get(path);
+  const notificationRead =
+    /^\/v1\/me\/notifications\/([1-9][0-9]{0,15})\/read$/.exec(path);
+  if (notificationRead) {
+    const notificationId = Number(notificationRead[1]);
+    return Number.isSafeInteger(notificationId)
+      ? { kind: "notificationRead", notificationId, methods: ["POST"] }
+      : null;
+  }
   const staffQueue = /^\/v1\/clinics\/([1-9][0-9]{0,15})\/queue$/.exec(path);
   if (staffQueue) {
     const clinicId = Number(staffQueue[1]);
