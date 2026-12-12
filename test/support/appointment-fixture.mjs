@@ -24,8 +24,10 @@ export const rejects = (action, code) =>
   assert.rejects(action, (error) => error.code === code);
 export async function fixture(t) {
   const db = sqliteD1([
+    "migrations/0001_product_events.sql",
     "migrations/0002_accounts.sql",
     "migrations/0003_clinic_workspaces.sql",
+    "migrations/0009_platform_administration.sql",
     "migrations/0005_public_directory.sql",
     "migrations/0006_appointment_slots.sql",
     "migrations/0007_patient_appointments.sql",

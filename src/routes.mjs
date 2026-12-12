@@ -1,4 +1,8 @@
 const fixed = new Map([
+  ["/v1/platform/access", { kind: "platformAccess", methods: ["GET"] }],
+  ["/v1/platform/overview", { kind: "platformOverview", methods: ["GET"] }],
+  ["/v1/platform/clinics", { kind: "platformClinics", methods: ["GET"] }],
+  ["/v1/platform/audit", { kind: "platformAudit", methods: ["GET"] }],
   ["/v1/appointments", { kind: "appointments", methods: ["POST"] }],
   ["/v1/me/appointments", { kind: "myAppointments", methods: ["GET"] }],
   ["/v1/directory", { kind: "directoryList", methods: ["GET"] }],
@@ -12,6 +16,14 @@ const fixed = new Map([
 ]);
 export function resolveRoute(path) {
   if (fixed.has(path)) return fixed.get(path);
+  const moderation =
+    /^\/v1\/platform\/clinics\/([1-9][0-9]{0,15})\/moderation$/.exec(path);
+  if (moderation) {
+    const clinicId = Number(moderation[1]);
+    return Number.isSafeInteger(clinicId)
+      ? { kind: "platformModeration", clinicId, methods: ["PATCH"] }
+      : null;
+  }
   const arrival =
     /^\/v1\/me\/appointments\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/arrival$/.exec(
       path,

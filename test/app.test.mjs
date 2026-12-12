@@ -8,7 +8,7 @@ test("health exposes contract version, never caches private responses", async ()
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     status: "ok",
-    contractVersion: "0.8.0",
+    contractVersion: "0.9.0",
   });
   assert.equal(response.headers.get("cache-control"), "no-store");
 });

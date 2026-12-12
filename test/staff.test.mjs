@@ -23,6 +23,7 @@ async function fixture(t, { key = "s".repeat(43) } = {}) {
   const db = sqliteD1([
     "migrations/0002_accounts.sql",
     "migrations/0003_clinic_workspaces.sql",
+    "migrations/0009_platform_administration.sql",
     "migrations/0004_staff_invitations.sql",
   ]);
   t.after(db.close);

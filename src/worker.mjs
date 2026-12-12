@@ -1,3 +1,7 @@
+import {
+  d1Platform,
+  parseAdminUids,
+} from "./features/platform/d1-platform.mjs";
 import { publicAvailability } from "./features/availability/d1-availability.mjs";
 import {
   accountBindingsReady,
@@ -17,6 +21,17 @@ export default {
       verifyIdentity: createLiveFirebaseVerifier({
         apiKey: env?.FIREBASE_WEB_API_KEY,
       }),
+      platform:
+        env?.PLATFORM_ADMIN_ENABLED === "true" &&
+        env?.DB &&
+        accountBindingsReady(env) &&
+        env?.PLATFORM_ADMIN_UIDS &&
+        env?.PLATFORM_AUDIT_HMAC_KEY
+          ? d1Platform(env.DB, {
+              adminUids: () => parseAdminUids(env.PLATFORM_ADMIN_UIDS),
+              auditKey: env.PLATFORM_AUDIT_HMAC_KEY,
+            })
+          : undefined,
       accounts:
         env?.ACCOUNT_API_ENABLED === "true" &&
         env?.DB &&
