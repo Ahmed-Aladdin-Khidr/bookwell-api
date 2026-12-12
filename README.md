@@ -2,7 +2,7 @@
 
 Independent JavaScript backend with a standard Request/Response core, a Node.js development server and a Cloudflare Workers deployment entry point. Intended free storage: D1. Firebase Authentication remains the identity provider.
 
-Run `npm test` and `npm start`. This initial foundation implements health and verifies authentication boundaries using injected test adapters. Firebase signature verification and D1 account/profile persistence are implemented; clinic domain endpoints remain pending and production account writes remain disabled. The foundation is deployed at https://api.booking.aladdinpop.com/v1/health with dedicated D1 storage; no WordPress records have been migrated and account writes are disabled.
+Run `npm test` and `npm start`. Health, Firebase verification, D1 accounts/profiles, private clinic workspaces and owner-managed staff invitations are implemented. Tests use injected adapters and synthetic identities; production account writes remain disabled. The foundation is deployed at https://api.booking.aladdinpop.com/v1/health with dedicated D1 storage; no WordPress records have been migrated and account writes are disabled.
 
 Features are organized as accounts, clinics/staff, appointments, queue and consultations. The separately versioned bookwell-sdk OpenAPI contract is the client boundary. React and native Flutter consume reviewed, pinned generated clients. Do not log bearer tokens, patient data or form contents. Never replace live storage until migration, concurrency, access and rollback checks pass.
 
@@ -14,7 +14,9 @@ Rate-limit deployment follows [Cloudflare’s documented binding](https://develo
 
 The auth feature verifies RS256 ID-token signatures with `jose` using a fixed Google JWKS endpoint, the exact Bookwell issuer/audience, expiry, issued/authentication times, subject and supported Google/password provider. It returns identity only; token role/clinic claims never grant access. Unverified emails stay subject to the server verification gate. See [Firebase’s verification requirements](https://firebase.google.com/docs/auth/admin/verify-id-tokens).
 
-Signature verification alone does not detect every revoked/deleted Firebase account immediately. Production launch still requires deleted-identity/tombstone handling and a revocation/identity-liveness strategy with persistence, plus real-token acceptance. Storage is not yet wired, so account endpoints continue to fail closed rather than create a second live account database.
+The Worker additionally performs a current-account lookup against the fixed Google accounts:lookup endpoint after JWT verification, with a five-second deadline and no redirects/cookies/cache. UID/email must still match, disabled/deleted/revoked sessions fail closed, and current email verification cannot inherit an old claim. Provider outages produce a categorical retryable503, not an exposed provider error. Positive lookups are not cached. The existing project’s public `FIREBASE_WEB_API_KEY` must be configured; an absent/malformed key fails closed. No admin key or paid service is introduced.
+
+Synthetic liveness tests are not production lifecycle acceptance. Real-provider deleted/disabled/revoked and changed-email checks, the exact public-key project/restrictions, D1 tombstones and migration/rollback must be accepted before enabling account writes. The dedicated D1 adapter is wired behind the disabled launch gate; WordPress records remain authoritative.
 
 ## Durable account/profile feature
 
@@ -32,7 +34,7 @@ Automatic production builds must target protected `main` only, run `npm test && 
 
 ## Private clinic workspaces
 
-Verified accounts can create a clinic with a name, valid IANA timezone and stable requestId. Clinic creation and its server-owned practitioner/owner membership run in one D1 transaction. Repeating the same owner/requestId returns the same clinic; a different payload returns an idempotency conflict, without overwriting it. Another account cannot claim or list that workspace. New clinics are excluded from the public directory until a future explicit owner publishing flow. Staff invitations, appointments, queue and consultations remain separate pending features. These operations share the disabled production account gate.
+Verified accounts can create a clinic with a name, valid IANA timezone and stable requestId. Clinic creation and its server-owned practitioner/owner membership run in one D1 transaction. Repeating the same owner/requestId returns the same clinic; a different payload returns an idempotency conflict, without overwriting it. Another account cannot claim or list that workspace. New clinics are excluded from the public directory until a future explicit owner publishing flow. Appointments, queue and consultations remain separate pending features. These operations share the disabled production account gate.
 
 ## Staff invitations and offboarding (contract0.3)
 
@@ -40,6 +42,10 @@ Owners can page through staff and invitation metadata, create email-bound practi
 
 Links expire72hours after creation. Clients share tokens in URL fragments and POST bodies, never query strings or analytics. Creation sends no email. D1 stores only a SHA256 token hash; the private token is derived by HMAC from an invitation identity and server-only INVITATION_LINK_KEY, so same-request retries can return the same link without plaintext token storage. The key was generated directly into the exact API Worker's Cloudflare secret store, not source or GitHub. Wrangler requires it before deployment. To rotate, use a reviewed secret update and revoke pending links when invalidation is intended; old issued links remain hash-verifiable until expiry/revocation, while replaying their creation after key rotation reports link unavailable and requires explicit reissue. Revoking a link alone does not remove existing staff access; removeStaff is the access-removal operation.
 
-Browser preflights and actual dispatch use one route registry, with bounded path IDs and pagination. Production account/staff writes remain disabled until migration/identity acceptance. The standalone backend feature depends on merged SDK commit3c68eb4e049b8f03f18fe0a5e021ebc9d02bcab5.
+Browser preflights and actual dispatch use one route registry, with bounded path IDs and pagination. Production account/staff writes remain disabled until migration/identity acceptance. The standalone backend feature uses reviewed SDK commit31d22a08f5f9b0dc809cae3c7943c2e3c971ec0c, shared by React and Flutter.
 
 Concurrent role grants follow server-issued invitation order: an older invitation cannot replace a newer accepted role, regardless of crypto/network completion order. The undeployed staff migration gives invitations a monotonic internal sequence; the public UUID and private-token wire format remain unchanged. Both concurrent and deterministic reverse-order regressions cover this boundary.
+
+## Recipient invitation preview
+
+Verified recipients can inspect the actual clinic/role/expiry before accepting through a body-only token. Preview grants no membership and rejects expired/revoked links, removed issuer authority, other identities and offboarded accepted membership. Both preview and acceptance routes have live deployment checks for authentication, methods, CORS and forbidden query tokens.

@@ -13,7 +13,8 @@
     }
   ],
   "vars": {
-    "ACCOUNT_API_ENABLED": "false"
+    "ACCOUNT_API_ENABLED": "false",
+    "FIREBASE_WEB_API_KEY": "AIzaSyBExSyIuAMj4WGXa5MhDQGSEr1Yb1HvxPE"
   },
   "d1_databases": [
     {
