@@ -1,13 +1,13 @@
 import validateArrival from "@aladdin/bookwell-contract/validators/arrival-request";
 import validateCheckIn from "@aladdin/bookwell-contract/validators/check-in-confirmation";
-import validateStaff from "@aladdin/bookwell-contract/validators/staff-appointment";
 import validatePage from "@aladdin/bookwell-contract/validators/staff-appointment-page";
 import { ApiFailure } from "../../errors.mjs";
+import { activePractitioner } from "../appointments/appointment-projection.mjs";
 import {
-  activePractitioner,
-  appointmentColumns,
-  projectPatientAppointment,
-} from "../appointments/appointment-projection.mjs";
+  staffColumns,
+  staffJoin,
+  projectStaffAppointment as staffProjection,
+} from "./staff-appointment-projection.mjs";
 import { isAppointmentDay } from "./clinic-day.mjs";
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -15,11 +15,6 @@ const clinicians = "('practitioner','dentist')";
 const staffScope = `EXISTS (SELECT 1 FROM clinic_memberships actor WHERE actor.clinic_id=a.clinic_id AND actor.account_id=? AND (actor.is_owner=1 OR actor.role='receptionist' OR (actor.role IN ${clinicians} AND s.practitioner_id=actor.account_id))) AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash=?)`;
 const receptionistScope =
   "EXISTS (SELECT 1 FROM clinic_memberships actor WHERE actor.clinic_id=a.clinic_id AND actor.account_id=? AND (actor.is_owner=1 OR actor.role='receptionist')) AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash=?)";
-const staffColumns =
-  appointmentColumns +
-  ",patient.name AS patient_name,patient.email AS patient_email,patient.phone AS patient_phone";
-const staffJoin =
-  "FROM appointments a JOIN appointment_slots s ON s.id=a.slot_id JOIN accounts patient ON patient.id=a.patient_id";
 function encode(pair) {
   return btoa(JSON.stringify(pair))
     .replaceAll("+", "-")
@@ -77,19 +72,6 @@ function paging(options) {
   }
   return { from, until, limit, after };
 }
-function staffProjection(row) {
-  const result = {
-    appointment: projectPatientAppointment(row),
-    patient: {
-      name: row.patient_name,
-      email: row.patient_email,
-      phone: row.patient_phone,
-    },
-  };
-  if (!validateStaff(result))
-    throw new ApiFailure("temporarily_unavailable", 503);
-  return result;
-}
 export function d1Reception(
   database,
   { readUser, assertActive, appointments, now = Date.now },
@@ -138,7 +120,7 @@ export function d1Reception(
       .first();
     await recheck(identity, clinicId, actor, receptionOnly);
     if (!row) throw new ApiFailure("appointment_not_found", 404);
-    return { actor, record: staffProjection(row) };
+    return { actor, record: staffProjection(row, actor) };
   }
   return {
     async requestAppointmentArrival(identity, id, input) {
@@ -188,7 +170,9 @@ export function d1Reception(
         )
         .all();
       await recheck(identity, clinicId, actor);
-      const records = results.slice(0, p.limit).map(staffProjection),
+      const records = results
+          .slice(0, p.limit)
+          .map((row) => staffProjection(row, actor)),
         last = records.at(-1)?.appointment;
       const page = {
         appointments: records,

@@ -1,3 +1,5 @@
+import { d1Queue } from "../queue/d1-queue.mjs";
+import { d1Consultations } from "../consultations/d1-consultations.mjs";
 import { d1Reception } from "../reception/d1-reception.mjs";
 import { d1Appointments } from "../appointments/d1-appointments.mjs";
 import { d1Availability } from "../availability/d1-availability.mjs";
@@ -61,6 +63,8 @@ export function d1Accounts(database, { invitationKey, now } = {}) {
     now,
   });
   return {
+    ...d1Queue(database, { readUser, assertActive, now }),
+    ...d1Consultations(database, { readUser, assertActive, now }),
     ...d1Reception(database, { readUser, assertActive, appointments, now }),
     ...staff,
     ...appointments,

@@ -281,8 +281,8 @@ export function d1Staff(
         return membership(identity, user, row.clinic_id);
       }
       const eligible =
-        "token_hash=? AND email=? AND status='pending' AND expires_at>? AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash IN (?,?)) AND EXISTS (SELECT 1 FROM clinic_memberships p WHERE p.clinic_id=staff_invitations.clinic_id AND p.account_id=staff_invitations.creator_id AND p.is_owner=1)";
-      const bindings = [digest, email, time, hash, issuerHash];
+        "token_hash=? AND email=? AND status='pending' AND expires_at>? AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash IN (?,?)) AND EXISTS (SELECT 1 FROM clinic_memberships p WHERE p.clinic_id=staff_invitations.clinic_id AND p.account_id=staff_invitations.creator_id AND p.is_owner=1) AND (staff_invitations.role='practitioner' OR NOT EXISTS(SELECT 1 FROM appointments active WHERE active.clinic_id=staff_invitations.clinic_id AND active.consulting_practitioner_id=? AND active.status='in_consultation'))";
+      const bindings = [digest, email, time, hash, issuerHash, user.id];
       await database.batch([
         database
           .prepare(
@@ -301,8 +301,18 @@ export function d1Staff(
         )
         .bind(digest)
         .first();
-      if (accepted?.accepted_account_id !== user.id)
+      if (accepted?.accepted_account_id !== user.id) {
+        if (row.role !== "practitioner") {
+          const active = await database
+            .prepare(
+              "SELECT id FROM appointments WHERE clinic_id=? AND consulting_practitioner_id=? AND status='in_consultation' LIMIT 1",
+            )
+            .bind(row.clinic_id, user.id)
+            .first();
+          if (active) throw new ApiFailure("consultation_active", 409);
+        }
         throw new ApiFailure("invitation_unavailable", 404);
+      }
       return membership(identity, user, row.clinic_id);
     },
     async removeStaff(identity, clinicId, accountId) {
@@ -319,10 +329,12 @@ export function d1Staff(
         throw new ApiFailure("owner_cannot_be_removed", 409);
       if (target?.role === "patient")
         throw new ApiFailure("staff_not_found", 404);
+      const noActiveConsultation =
+        "NOT EXISTS(SELECT 1 FROM appointments active WHERE active.clinic_id=? AND active.consulting_practitioner_id=? AND active.status='in_consultation')";
       await database.batch([
         database
           .prepare(
-            `UPDATE staff_invitations SET status='revoked' WHERE clinic_id=? AND (accepted_account_id=? OR email=? OR email IN (SELECT email FROM staff_invitations WHERE clinic_id=? AND accepted_account_id=?)) AND ${ownerGuard}`,
+            `UPDATE staff_invitations SET status='revoked' WHERE clinic_id=? AND (accepted_account_id=? OR email=? OR email IN (SELECT email FROM staff_invitations WHERE clinic_id=? AND accepted_account_id=?)) AND ${ownerGuard} AND ${noActiveConsultation}`,
           )
           .bind(
             clinicId,
@@ -331,14 +343,23 @@ export function d1Staff(
             clinicId,
             accountId,
             ...actor.bindings,
+            clinicId,
+            accountId,
           ),
         database
           .prepare(
-            `DELETE FROM clinic_memberships WHERE clinic_id=? AND account_id=? AND is_owner=0 AND role IN ('practitioner','dentist','receptionist') AND ${ownerGuard}`,
+            `DELETE FROM clinic_memberships WHERE clinic_id=? AND account_id=? AND is_owner=0 AND role IN ('practitioner','dentist','receptionist') AND ${ownerGuard} AND ${noActiveConsultation}`,
           )
-          .bind(clinicId, accountId, ...actor.bindings),
+          .bind(clinicId, accountId, ...actor.bindings, clinicId, accountId),
       ]);
       await owner(identity, clinicId);
+      const active = await database
+        .prepare(
+          "SELECT id FROM appointments WHERE clinic_id=? AND consulting_practitioner_id=? AND status='in_consultation' LIMIT 1",
+        )
+        .bind(clinicId, accountId)
+        .first();
+      if (active) throw new ApiFailure("consultation_active", 409);
       return { done: true };
     },
   };

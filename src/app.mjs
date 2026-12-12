@@ -12,6 +12,7 @@ const headers = {
 };
 function createHandler({
   directory,
+  queue,
   availability,
   verifyIdentity,
   accounts,
@@ -31,7 +32,7 @@ function createHandler({
       reply({ code, requestId }, status, extraHeaders);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.9.0" });
+      return reply({ status: "ok", contractVersion: "0.10.1" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
       if (
@@ -91,6 +92,17 @@ function createHandler({
       return error("method_not_allowed", 405);
     if (request.method !== "GET" && url.search)
       return error("invalid_request", 400);
+    if (route.kind === "publicQueue") {
+      if (url.search) return error("invalid_request", 400);
+      if (!queue) return error("service_not_ready", 503);
+      try {
+        return reply(await queue.getPublicClinicQueue(route.slug));
+      } catch (failure) {
+        return failure instanceof ApiFailure
+          ? error(failure.code, failure.status)
+          : error("temporarily_unavailable", 503);
+      }
+    }
     if (route.kind === "publicSlot") {
       if (url.search) return error("invalid_request", 400);
       if (!availability) return error("service_not_ready", 503);
@@ -204,6 +216,25 @@ function createHandler({
       if (url.pathname === "/v1/me" && request.method === "PATCH")
         return reply(
           await accounts.updateProfile(identity, await readJson(request)),
+        );
+      if (route.kind === "myQueue") {
+        if (url.search) return error("invalid_request", 400);
+        return reply(
+          await accounts.getMyAppointmentQueue(identity, route.appointmentId),
+        );
+      }
+      if (route.kind === "consultation")
+        return reply(
+          await accounts[
+            route.transition === "start"
+              ? "startClinicConsultation"
+              : "completeClinicConsultation"
+          ](
+            identity,
+            route.clinicId,
+            route.appointmentId,
+            await readJson(request),
+          ),
         );
       if (route.kind === "arrival")
         return reply(
