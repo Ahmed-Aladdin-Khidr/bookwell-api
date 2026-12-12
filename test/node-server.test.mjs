@@ -8,6 +8,7 @@ test("Node HTTP adapter forwards actual authenticated JSON profile mutations", a
   const db = sqliteD1([
     "migrations/0002_accounts.sql",
     "migrations/0003_clinic_workspaces.sql",
+    "migrations/0009_platform_administration.sql",
   ]);
   t.after(db.close);
   const handle = createApp({

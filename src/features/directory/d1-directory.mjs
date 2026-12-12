@@ -47,7 +47,7 @@ export function publicDirectory(database) {
         location = filter(options.location, 160);
       const { results } = await database
         .prepare(
-          "SELECT c.id AS clinicId,c.slug,p.profile_json FROM clinics c JOIN clinic_directory_profiles p ON p.clinic_id=c.id WHERE c.directory_visible=1 AND c.id>? AND (?='' OR instr(lower(json_extract(p.profile_json,'$.specialty')),lower(?))>0 OR instr(lower(json_extract(p.profile_json,'$.specialtyAr')),lower(?))>0) AND (?='' OR instr(lower(json_extract(p.profile_json,'$.location')),lower(?))>0 OR instr(lower(json_extract(p.profile_json,'$.locationAr')),lower(?))>0) ORDER BY c.id LIMIT ?",
+          "SELECT c.id AS clinicId,c.slug,p.profile_json FROM clinics c JOIN clinic_directory_profiles p ON p.clinic_id=c.id WHERE c.directory_visible=1 AND c.platform_paused=0 AND c.id>? AND (?='' OR instr(lower(json_extract(p.profile_json,'$.specialty')),lower(?))>0 OR instr(lower(json_extract(p.profile_json,'$.specialtyAr')),lower(?))>0) AND (?='' OR instr(lower(json_extract(p.profile_json,'$.location')),lower(?))>0 OR instr(lower(json_extract(p.profile_json,'$.locationAr')),lower(?))>0) ORDER BY c.id LIMIT ?",
         )
         .bind(
           after,
@@ -86,7 +86,7 @@ export function publicDirectory(database) {
         throw new ApiFailure("clinic_not_found", 404);
       const row = await database
         .prepare(
-          "SELECT c.id AS clinicId,c.slug,c.timezone,p.profile_json FROM clinics c JOIN clinic_directory_profiles p ON p.clinic_id=c.id WHERE c.slug=? AND c.directory_visible=1",
+          "SELECT c.id AS clinicId,c.slug,c.timezone,p.profile_json FROM clinics c JOIN clinic_directory_profiles p ON p.clinic_id=c.id WHERE c.slug=? AND c.directory_visible=1 AND c.platform_paused=0",
         )
         .bind(slug)
         .first();

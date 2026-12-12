@@ -124,7 +124,7 @@ export function d1Appointments(
       const stamp = now();
       const slot = await database
         .prepare(
-          `SELECT s.id,s.clinic_id AS clinicId,s.public_name AS publicName,s.public_name_ar AS publicNameAr,s.starts_at AS startsAt,s.ends_at AS endsAt,s.kind,c.slug,c.timezone,d.profile_json FROM appointment_slots s JOIN clinics c ON c.id=s.clinic_id JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE s.id=? AND s.status='open' AND c.directory_visible=1 AND s.starts_at>=? AND s.starts_at<=? AND ${activePractitioner}`,
+          `SELECT s.id,s.clinic_id AS clinicId,s.public_name AS publicName,s.public_name_ar AS publicNameAr,s.starts_at AS startsAt,s.ends_at AS endsAt,s.kind,c.slug,c.timezone,d.profile_json FROM appointment_slots s JOIN clinics c ON c.id=s.clinic_id JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE s.id=? AND s.status='open' AND c.directory_visible=1 AND c.platform_paused=0 AND s.starts_at>=? AND s.starts_at<=? AND ${activePractitioner}`,
         )
         .bind(input.slotId, stamp, stamp + 90 * 86400000)
         .first();
@@ -180,7 +180,7 @@ export function d1Appointments(
         throw new ApiFailure("temporarily_unavailable", 503);
       await database
         .prepare(
-          `INSERT INTO appointments (id,slot_id,clinic_id,patient_id,patient_identity_hash,request_id,clinic_snapshot,practitioner_snapshot,starts_at,ends_at,kind,created_at) SELECT ?,s.id,s.clinic_id,?,?,?,?,json_object('publicName',s.public_name,'publicNameAr',s.public_name_ar),s.starts_at,s.ends_at,s.kind,? FROM appointment_slots s JOIN clinics c ON c.id=s.clinic_id JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE s.id=? AND s.status='open' AND c.directory_visible=1 AND s.starts_at>=? AND s.starts_at<=? AND ${activePractitioner} AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash=?) AND d.profile_json=? AND c.timezone=? AND c.slug=? AND s.public_name=? AND s.public_name_ar=? AND s.starts_at=? AND s.ends_at=? AND s.kind=? AND NOT EXISTS (SELECT 1 FROM appointments occupied WHERE occupied.slot_id=s.id AND occupied.status IN ${activeStates}) AND NOT EXISTS (SELECT 1 FROM appointments other WHERE other.patient_id=? AND other.status IN ${activeStates} AND other.starts_at<s.ends_at AND other.ends_at>s.starts_at) ON CONFLICT(patient_id,request_id) DO NOTHING`,
+          `INSERT INTO appointments (id,slot_id,clinic_id,patient_id,patient_identity_hash,request_id,clinic_snapshot,practitioner_snapshot,starts_at,ends_at,kind,created_at) SELECT ?,s.id,s.clinic_id,?,?,?,?,json_object('publicName',s.public_name,'publicNameAr',s.public_name_ar),s.starts_at,s.ends_at,s.kind,? FROM appointment_slots s JOIN clinics c ON c.id=s.clinic_id JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE s.id=? AND s.status='open' AND c.directory_visible=1 AND c.platform_paused=0 AND s.starts_at>=? AND s.starts_at<=? AND ${activePractitioner} AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash=?) AND d.profile_json=? AND c.timezone=? AND c.slug=? AND s.public_name=? AND s.public_name_ar=? AND s.starts_at=? AND s.ends_at=? AND s.kind=? AND NOT EXISTS (SELECT 1 FROM appointments occupied WHERE occupied.slot_id=s.id AND occupied.status IN ${activeStates}) AND NOT EXISTS (SELECT 1 FROM appointments other WHERE other.patient_id=? AND other.status IN ${activeStates} AND other.starts_at<s.ends_at AND other.ends_at>s.starts_at) ON CONFLICT(patient_id,request_id) DO NOTHING`,
         )
         .bind(
           id,

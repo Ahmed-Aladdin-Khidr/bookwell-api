@@ -101,7 +101,7 @@ export function publicAvailability(database, { now = Date.now } = {}) {
       const stamp = now();
       const row = await database
         .prepare(
-          `SELECT ${publicColumns} FROM appointment_slots s JOIN clinics c ON c.id=s.clinic_id JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE c.slug=? AND s.id=? AND c.directory_visible=1 AND s.status='open' AND ${activeTarget} AND s.starts_at>=? AND s.starts_at<=?`,
+          `SELECT ${publicColumns} FROM appointment_slots s JOIN clinics c ON c.id=s.clinic_id JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE c.slug=? AND s.id=? AND c.directory_visible=1 AND c.platform_paused=0 AND s.status='open' AND ${activeTarget} AND s.starts_at>=? AND s.starts_at<=?`,
         )
         .bind(slug, id, stamp, stamp + horizon)
         .first();
@@ -114,14 +114,14 @@ export function publicAvailability(database, { now = Date.now } = {}) {
       const p = paging(options, now());
       const clinic = await database
         .prepare(
-          "SELECT c.id FROM clinics c JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE c.slug=? AND c.directory_visible=1",
+          "SELECT c.id FROM clinics c JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE c.slug=? AND c.directory_visible=1 AND c.platform_paused=0",
         )
         .bind(slug)
         .first();
       if (!clinic) throw new ApiFailure("clinic_not_found", 404);
       const { results } = await database
         .prepare(
-          `SELECT ${publicColumns} FROM appointment_slots s JOIN clinics c ON c.id=s.clinic_id JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE c.slug=? AND c.directory_visible=1 AND s.status='open' AND ${activeTarget} AND s.starts_at>=? AND s.starts_at<=? AND (s.starts_at>? OR (s.starts_at=? AND s.id>?)) ORDER BY s.starts_at,s.id LIMIT ?`,
+          `SELECT ${publicColumns} FROM appointment_slots s JOIN clinics c ON c.id=s.clinic_id JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE c.slug=? AND c.directory_visible=1 AND c.platform_paused=0 AND s.status='open' AND ${activeTarget} AND s.starts_at>=? AND s.starts_at<=? AND (s.starts_at>? OR (s.starts_at=? AND s.id>?)) ORDER BY s.starts_at,s.id LIMIT ?`,
         )
         .bind(
           slug,

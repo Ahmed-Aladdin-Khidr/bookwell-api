@@ -15,6 +15,7 @@ function createHandler({
   availability,
   verifyIdentity,
   accounts,
+  platform,
   eventStore,
   eventLimiter,
   accountLimiter,
@@ -30,7 +31,7 @@ function createHandler({
       reply({ code, requestId }, status, extraHeaders);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.8.0" });
+      return reply({ status: "ok", contractVersion: "0.9.0" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
       if (
@@ -136,7 +137,9 @@ function createHandler({
       request.headers.get("authorization") || "",
     );
     if (!match) return error("sign_in_required", 401);
-    if (!verifyIdentity || !accounts) return error("service_not_ready", 503);
+    const platformRoute = route.kind.startsWith("platform");
+    if (!verifyIdentity || !(platformRoute ? platform : accounts))
+      return error("service_not_ready", 503);
     if (accountLimiter) {
       try {
         if (!(await accountLimiter(request, "request")))
@@ -164,6 +167,36 @@ function createHandler({
       }
     }
     try {
+      if (platformRoute) {
+        // Deny non-admins before reading mutation input or running private queries.
+        if (route.kind !== "platformAccess")
+          await platform.getPlatformAccess(identity);
+        if (
+          ["platformAccess", "platformOverview"].includes(route.kind) &&
+          url.search
+        )
+          return error("invalid_request", 400);
+        const options = Object.fromEntries(url.searchParams);
+        // Reject duplicate pagination keys rather than silently accepting a different request.
+        if ([...url.searchParams.keys()].length !== Object.keys(options).length)
+          return error("invalid_pagination", 400);
+        if (route.kind === "platformAccess")
+          return reply(await platform.getPlatformAccess(identity));
+        if (route.kind === "platformOverview")
+          return reply(await platform.getPlatformOverview(identity));
+        if (route.kind === "platformClinics")
+          return reply(await platform.getPlatformClinics(identity, options));
+        if (route.kind === "platformAudit")
+          return reply(await platform.getPlatformAudit(identity, options));
+        if (route.kind === "platformModeration")
+          return reply(
+            await platform.updatePlatformClinicModeration(
+              identity,
+              route.clinicId,
+              await readJson(request),
+            ),
+          );
+      }
       if (url.pathname === "/v1/session")
         return reply(await accounts.createSession(identity));
       if (url.pathname === "/v1/me" && request.method === "GET")
