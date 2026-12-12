@@ -1,3 +1,4 @@
+import { d1Appointments } from "../appointments/d1-appointments.mjs";
 import { d1Availability } from "../availability/d1-availability.mjs";
 import { directorySettings } from "../directory/d1-directory.mjs";
 import { d1Staff } from "../staff/d1-staff.mjs";
@@ -55,6 +56,7 @@ export function d1Accounts(database, { invitationKey, now } = {}) {
   });
   return {
     ...staff,
+    ...d1Appointments(database, { readUser, assertActive, now }),
     ...d1Availability(database, {
       readUser,
       assertActive,

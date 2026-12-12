@@ -90,6 +90,24 @@ function page(rows, limit, validate) {
 }
 export function publicAvailability(database, { now = Date.now } = {}) {
   return {
+    async getPublicSlot(slug, id) {
+      if (
+        typeof slug !== "string" ||
+        !slugPattern.test(slug) ||
+        typeof id !== "string" ||
+        !uuid.test(id)
+      )
+        throw new ApiFailure("slot_not_found", 404);
+      const stamp = now();
+      const row = await database
+        .prepare(
+          `SELECT ${publicColumns} FROM appointment_slots s JOIN clinics c ON c.id=s.clinic_id JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE c.slug=? AND s.id=? AND c.directory_visible=1 AND s.status='open' AND ${activeTarget} AND s.starts_at>=? AND s.starts_at<=?`,
+        )
+        .bind(slug, id, stamp, stamp + horizon)
+        .first();
+      if (!row) throw new ApiFailure("slot_not_found", 404);
+      return page([row], 1, validatePublicPage).slots[0];
+    },
     async listPublicSlots(slug, options = {}) {
       if (typeof slug !== "string" || !slugPattern.test(slug))
         throw new ApiFailure("clinic_not_found", 404);
