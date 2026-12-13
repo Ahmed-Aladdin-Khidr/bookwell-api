@@ -1,3 +1,4 @@
+import { expireVideoSessions } from "./features/video/d1-video.mjs";
 import { publicQueue } from "./features/queue/d1-queue.mjs";
 import {
   d1Platform,
@@ -50,6 +51,9 @@ export default {
       },
     })(request),
   scheduled: async (_event, env) => {
-    if (env?.DB) await d1EventStore(env.DB).prune();
+    if (env?.DB) {
+      if (_event?.cron === "* * * * *") await expireVideoSessions(env.DB);
+      else await d1EventStore(env.DB).prune();
+    }
   },
 };

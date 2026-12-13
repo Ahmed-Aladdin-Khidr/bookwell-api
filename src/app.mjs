@@ -32,7 +32,7 @@ function createHandler({
       reply({ code, requestId }, status, extraHeaders);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.11.1" });
+      return reply({ status: "ok", contractVersion: "0.12.0" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
       if (
@@ -217,6 +217,89 @@ function createHandler({
         return reply(
           await accounts.updateProfile(identity, await readJson(request)),
         );
+      if (
+        [
+          "myVideo",
+          "clinicVideo",
+          "videoAdmission",
+          "videoSession",
+          "videoEnd",
+          "videoSignals",
+        ].includes(route.kind)
+      ) {
+        const options = Object.fromEntries(url.searchParams);
+        if ([...url.searchParams.keys()].length !== Object.keys(options).length)
+          return error("invalid_video_cursor", 400);
+        if (
+          !(route.kind === "videoSignals" && request.method === "GET") &&
+          url.search
+        )
+          return error("invalid_request", 400);
+        if (route.kind === "myVideo")
+          return reply(
+            request.method === "GET"
+              ? await accounts.getMyVideoConsultation(
+                  identity,
+                  route.appointmentId,
+                )
+              : await accounts.requestVideoConsultation(
+                  identity,
+                  route.appointmentId,
+                  await readJson(request),
+                ),
+          );
+        if (route.kind === "clinicVideo")
+          return reply(
+            await accounts.getClinicVideoConsultation(
+              identity,
+              route.clinicId,
+              route.appointmentId,
+            ),
+          );
+        if (route.kind === "videoAdmission")
+          return reply(
+            await accounts.admitVideoConsultation(
+              identity,
+              route.clinicId,
+              route.appointmentId,
+              await readJson(request),
+            ),
+          );
+        if (route.kind === "videoSession")
+          return reply(
+            await accounts.getVideoSession(identity, route.sessionId),
+          );
+        if (route.kind === "videoEnd")
+          return reply(
+            await accounts.endVideoConsultation(
+              identity,
+              route.sessionId,
+              await readJson(request),
+            ),
+          );
+        if (request.method === "POST")
+          return reply(
+            await accounts.sendVideoSignal(
+              identity,
+              route.sessionId,
+              await readJson(request, { limit: 140000 }),
+            ),
+          );
+        if (
+          Object.keys(options).some(
+            (key) => !["epoch", "after"].includes(key),
+          ) ||
+          (options.after !== undefined &&
+            !/^(0|[1-9][0-9]{0,15})$/.test(options.after))
+        )
+          return error("invalid_video_cursor", 400);
+        return reply(
+          await accounts.getVideoSignals(identity, route.sessionId, {
+            epoch: options.epoch,
+            after: options.after === undefined ? 0 : Number(options.after),
+          }),
+        );
+      }
       if (route.kind === "notifications") {
         const options = Object.fromEntries(url.searchParams);
         if ([...url.searchParams.keys()].length !== Object.keys(options).length)

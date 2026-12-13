@@ -49,3 +49,9 @@ assert.equal(
   "false",
   "Platform activation needs verified personal allowlist configuration and acceptance",
 );
+
+assert.deepEqual(
+  config.triggers.crons,
+  ["* * * * *", "17 3 * * *"],
+  "Video expiry needs minute cleanup; analytics retention stays daily",
+);
