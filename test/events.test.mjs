@@ -58,3 +58,18 @@ test('GPC opt-out skips validation, rate limiting and database storage', async()
 });
 
 test('account exit verification checks and app errors use shared categories only',()=>{for(const [screen,action,event] of [['profile','sign_out','action_success'],['verification','check_verification','action_success'],['app',undefined,'app_error']]){const input={...sample(),screen,action,event};assert.equal(validateEvents({events:[input]})[0].screen,screen);assert.throws(()=>validateEvents({events:[{...input,message:'private provider error'}]}));}});
+
+
+test('media-control events pass HTTP validation but never admit private call metadata',async()=>{
+ const {createApp}=await import('../src/app.mjs');const persisted=[];
+ const handle=createApp({eventStore:{append:async batch=>persisted.push(...batch)}});
+ const send=(event,headers={})=>handle(new Request('https://api.booking.aladdinpop.com/v1/events',{method:'POST',headers:{'content-type':'application/json',origin:'https://bookwell-web.pages.dev',...headers},body:JSON.stringify({events:[event]})}));
+ for(const platform of ['web','android','ios'])for(const action of ['mute_microphone','unmute_microphone','pause_camera','resume_camera']){
+  const event={...sample(),event:'action_success',screen:'video',outcome:'success',action,platform,mode:platform==='web'?'browser':'native'};
+  assert.equal((await send(event)).status,202);
+  for(const key of ['sessionId','appointmentId','epoch','candidate','payload','deviceId','label'])assert.equal((await send({...event,[key]:'private'})).status,400);
+  assert.equal((await send(event,{'sec-gpc':'1'})).status,204);
+ }
+ assert.equal(persisted.length,12);
+ assert.ok(persisted.every(e=>e.screen==='video'));
+});
