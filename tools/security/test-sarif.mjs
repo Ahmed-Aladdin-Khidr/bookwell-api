@@ -1,0 +1,5 @@
+import{test}from'node:test';import assert from'node:assert/strict';import{blockingFindings}from'./check-sarif.mjs';
+const report=(score,level='warning')=>({version:'2.1.0',runs:[{tool:{driver:{rules:[{id:'synthetic-security-rule',properties:{'security-severity':String(score)}}]}},results:[{ruleId:'synthetic-security-rule',level,message:{text:'DO_NOT_RETURN_SOURCE_OR_SECRETS'}}]}]});
+test('blocks high/critical security findings without returning messages or source',()=>{for(const score of[7,9.8]){const findings=blockingFindings(report(score));assert.equal(findings.length,1);assert.ok(!JSON.stringify(findings).includes('DO_NOT_RETURN'));}});
+test('retains nonblocking medium findings in CodeQL without misclassifying them as high',()=>assert.equal(blockingFindings(report(5)).length,0));
+test('fails closed for missing reports, results or rule metadata and blocks error-level findings',()=>{assert.throws(()=>blockingFindings({}));assert.throws(()=>blockingFindings({version:'2.1.0',runs:[{results:[{ruleId:'missing'}]}]}));assert.equal(blockingFindings(report(0,'error')).length,1);});
