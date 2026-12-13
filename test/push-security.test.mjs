@@ -121,7 +121,7 @@ test("lock-screen payloads are fixed EN/AR categories with no record or contact 
       "title",
       "url",
     ]);
-    assert.equal(value.url, "https://app.booking.aladdinpop.com/app/");
+    assert.equal(value.url, "https://app.bookwell.aladdinpop.com/app/");
     assert.equal(value.title, "Bookwell");
     assert.ok(!JSON.stringify(value).includes("clinicId"));
   }

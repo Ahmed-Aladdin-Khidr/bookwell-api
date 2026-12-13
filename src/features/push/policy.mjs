@@ -93,7 +93,7 @@ export function genericPushPayload(language) {
       language === "ar"
         ? "لديك تحديث في Bookwell. افتح التطبيق للاطلاع على التفاصيل."
         : "You have an update in Bookwell. Open the app to view details.",
-    url: "https://app.booking.aladdinpop.com/app/",
+    url: "https://app.bookwell.aladdinpop.com/app/",
     tag: "bookwell-update",
   };
 }
