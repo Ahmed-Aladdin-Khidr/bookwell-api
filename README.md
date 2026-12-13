@@ -113,3 +113,11 @@ Private routes use the same live Firebase verifier, no-store/CORS and pre-body l
 Private notification inbox0.11: typed appointment events and recipient rows are committed in the appointment transaction. Live-recipient reads and explicit immutable read acknowledgement are scoped to current patient/staff permissions. `NOTIFICATIONS-ACCEPTANCE.md` records database/HTTP evidence and remaining client/push/launch gates. No free-form patient messages or external notification URLs are accepted. Production account/admin activation remains disabled.
 
 The server-only [Calendly security foundation](docs/CALENDLY-OAUTH-SECURITY.md) provides PKCE and tenant/purpose-bound encrypted secret envelopes. It does not enable OAuth callbacks, provider connections or booking synchronization; those require persistent one-time attempts, live authorization and separate acceptance.
+
+## Optional clinician Calendly connection
+
+The0.14 backend implements bearer-authenticated connection settings, browser-bound PKCE consent staging, fresh explicit completion, encrypted token persistence, single-use refresh leases and durable revocation. Only the current clinician can manage their own connection; ownership/reception rights alone grant no access. Provider errors never change a Bookwell appointment. Credentials, codes, cookies and provider identity never enter product telemetry.
+
+`CALENDLY_CONNECTION_ENABLED` defaults tofalse independently of account activation. Keep it off until personal sandbox credentials, real browser consent/return, React/native settings and platform analytics acceptance pass. `CALENDLY_CLIENT_ID`, `CALENDLY_CLIENT_SECRET` and a dedicated32-byte hex `CALENDLY_TOKEN_KEY` are server-only secrets; never put them in clients, source or logs. Existing encrypted records require a tested key migration before rotation. No automatic booking mirroring, webhooks, patient sharing or outgoing invitations are implemented by this connection feature; they remain a separate consented feature.
+
+Minute maintenance processes at most three revocation jobs, bounds retries and clears expired authentication attempts/old command receipts. It never deletes clinic bookings. See docs/CALENDLY-CONNECTION-FLOW.md for implementation and remaining acceptance.

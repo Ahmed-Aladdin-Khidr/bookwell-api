@@ -1,3 +1,7 @@
+import {
+  readBrowserBinding,
+  assertIntegrationOrigin,
+} from "./features/calendly/browser-binding.mjs";
 import { resolveRoute } from "./routes.mjs";
 import { withCors } from "./cors.mjs";
 // Standard Request/Response handler shared by Node and the Workers deployment.
@@ -32,7 +36,7 @@ function createHandler({
       reply({ code, requestId }, status, extraHeaders);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.13.0" });
+      return reply({ status: "ok", contractVersion: "0.14.0" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
       if (
@@ -88,6 +92,78 @@ function createHandler({
     }
     const route = resolveRoute(url.pathname);
     if (!route) return error("not_found", 404);
+    if (route.kind === "calendlyCallback") {
+      if (request.method !== "GET") return error("method_not_allowed", 405);
+      if (!accounts?.receiveCalendlyCallback)
+        return error("service_not_ready", 503, {
+          "referrer-policy": "no-referrer",
+        });
+      try {
+        if (
+          [...url.searchParams.keys()].some(
+            (key) =>
+              !["state", "code", "error", "error_description"].includes(key),
+          ) ||
+          [...url.searchParams.keys()].length !==
+            new Set(url.searchParams.keys()).size
+        )
+          throw new ApiFailure("calendly_callback_invalid", 400);
+        const state = url.searchParams.get("state"),
+          code = url.searchParams.get("code"),
+          denied = url.searchParams.has("error");
+        if (
+          url.search.length > 4096 ||
+          (url.searchParams.get("error_description") || "").length > 1024 ||
+          (!denied && url.searchParams.has("error_description"))
+        )
+          throw new ApiFailure("calendly_callback_invalid", 400);
+        if (
+          denied &&
+          (!/^[a-z_]{1,80}$/.test(url.searchParams.get("error") || "") ||
+            (url.searchParams.get("error_description") || "").length > 1024)
+        )
+          throw new ApiFailure("calendly_callback_invalid", 400);
+        if (accountLimiter && !(await accountLimiter(request, "request")))
+          return error("rate_limited", 429, {
+            "retry-after": "60",
+            "referrer-policy": "no-referrer",
+          });
+        const binding = await readBrowserBinding(request);
+        await accounts.receiveCalendlyCallback({
+          state,
+          code,
+          denied,
+          bindingHash: binding.hash,
+        });
+        return new Response(null, {
+          status: 303,
+          headers: {
+            ...headers,
+            "x-request-id": requestId,
+            "referrer-policy": "no-referrer",
+            location: "https://app.booking.aladdinpop.com/app/",
+          },
+        });
+      } catch (failure) {
+        if (request.headers.get("sec-fetch-mode") === "navigate")
+          return new Response(null, {
+            status: 303,
+            headers: {
+              ...headers,
+              "x-request-id": requestId,
+              "referrer-policy": "no-referrer",
+              location: "https://app.booking.aladdinpop.com/app/",
+            },
+          });
+        return error(
+          failure instanceof ApiFailure
+            ? failure.code
+            : "temporarily_unavailable",
+          failure instanceof ApiFailure ? failure.status : 503,
+          { "referrer-policy": "no-referrer" },
+        );
+      }
+    }
     if (!route.methods.includes(request.method))
       return error("method_not_allowed", 405);
     if (request.method !== "GET" && url.search)
@@ -179,6 +255,56 @@ function createHandler({
       }
     }
     try {
+      if (
+        [
+          "calendlyConnection",
+          "calendlyAuthorize",
+          "calendlyComplete",
+        ].includes(route.kind)
+      ) {
+        if (!accounts.getCalendlyConnection)
+          return error("service_not_ready", 503);
+        if (url.search) return error("invalid_request", 400);
+        if (route.kind === "calendlyConnection" && request.method === "GET")
+          return reply(
+            await accounts.getCalendlyConnection(identity, route.clinicId),
+          );
+        if (route.kind === "calendlyConnection")
+          return reply(
+            await accounts.disconnectCalendly(
+              identity,
+              route.clinicId,
+              await readJson(request, { limit: 2048 }),
+            ),
+          );
+        assertIntegrationOrigin(request);
+        const binding = await readBrowserBinding(request, {
+            create: route.kind === "calendlyAuthorize",
+          }),
+          input = await readJson(request, { limit: 2048 });
+        if (route.kind === "calendlyAuthorize")
+          return reply(
+            await accounts.beginCalendlyAuthorization(
+              identity,
+              route.clinicId,
+              input,
+              binding.hash,
+            ),
+            200,
+            {
+              "set-cookie": binding.setCookie,
+              "referrer-policy": "no-referrer",
+            },
+          );
+        return reply(
+          await accounts.completeCalendlyAuthorization(
+            identity,
+            route.clinicId,
+            input,
+            binding.hash,
+          ),
+        );
+      }
       if (platformRoute) {
         // Deny non-admins before reading mutation input or running private queries.
         if (route.kind !== "platformAccess")

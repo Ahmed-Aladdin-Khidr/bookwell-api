@@ -55,3 +55,9 @@ assert.deepEqual(
   ["* * * * *", "17 3 * * *"],
   "Video expiry needs minute cleanup; analytics retention stays daily",
 );
+
+assert.equal(
+  config.vars.CALENDLY_CONNECTION_ENABLED,
+  "false",
+  "Calendly activation requires its separate provider/browser/client acceptance",
+);
