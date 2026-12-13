@@ -1,0 +1,5 @@
+# Exact historical Firebase public-client identifiers, reviewed13Dec2026.
+# No rule/path-wide exemption. API restrictions remain a separate release check.
+191b952baf5cd08a94efbb2f22ce67b59a0eee4c:wrangler.json:gcp-api-key:17
+ba50473c1fa0fad6696f8ff989d6d37377a9a148:wrangler.json:gcp-api-key:17
+e58b726308d69bd10ee16e4305bf5f9f14dfc0e5:wrangler.json:gcp-api-key:17
