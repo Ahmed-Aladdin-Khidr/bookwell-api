@@ -7,6 +7,7 @@ assert.equal(config.name, "bookwell-api");
 assert.equal(config.account_id, "0a5d47483e3cd5cbe0cd31f6b93fbd48");
 assert.deepEqual(config.routes, [
   { pattern: "api.booking.aladdinpop.com", custom_domain: true },
+  { pattern: "api.bookwell.aladdinpop.com", custom_domain: true },
 ]);
 assert.equal(
   config.vars.ACCOUNT_API_ENABLED,
