@@ -13,7 +13,7 @@ const health = await get("/health");
 assert.equal(health.status, 200);
 assert.deepEqual(await health.json(), {
   status: "ok",
-  contractVersion: "0.12.1",
+  contractVersion: "0.13.0",
 });
 assert.match(health.headers.get("content-type"), /application\/json/);
 assert.equal(health.headers.get("cache-control"), "no-store");

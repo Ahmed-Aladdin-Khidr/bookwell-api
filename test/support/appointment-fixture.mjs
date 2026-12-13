@@ -22,7 +22,7 @@ export const profile = {
 };
 export const rejects = (action, code) =>
   assert.rejects(action, (error) => error.code === code);
-export async function fixture(t) {
+export async function fixture(t, { videoNotifications = true } = {}) {
   const db = sqliteD1([
     "migrations/0001_product_events.sql",
     "migrations/0002_accounts.sql",
@@ -36,6 +36,7 @@ export async function fixture(t) {
     "migrations/0010_clinic_consultations.sql",
     "migrations/0011_notification_inbox.sql",
     "migrations/0012_video_consultations.sql",
+    ...(videoNotifications ? ["migrations/0013_video_notifications.sql"] : []),
   ]);
   t.after(db.close);
   let stamp = 1800000000000,
