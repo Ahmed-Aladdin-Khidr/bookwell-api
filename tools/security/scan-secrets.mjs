@@ -15,12 +15,14 @@ if(run('git',['-C',repo,'rev-parse','--show-toplevel']).status!==0)throw Error('
 const cache=path.join(os.tmpdir(),'bookwell-security-tools');fs.mkdirSync(cache,{recursive:true,mode:0o700});
 if(fs.statSync(cache).uid!==process.getuid?.())throw Error('owned_scanner_cache_required');
 const archive=path.join(cache,`gitleaks-${version}-${target}.tar.gz`),hash=value=>crypto.createHash('sha256').update(value).digest('hex');
-if(fs.existsSync(archive)&&hash(fs.readFileSync(archive))!==expected)throw Error('scanner_cache_checksum_mismatch');
-if(!fs.existsSync(archive)){
+let cachedBytes;
+try{const descriptor=fs.openSync(archive,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);try{cachedBytes=fs.readFileSync(descriptor);}finally{fs.closeSync(descriptor);}}catch(error){if(error.code!=='ENOENT')throw Error('scanner_cache_read_failed');}
+if(cachedBytes&&hash(cachedBytes)!==expected)throw Error('scanner_cache_checksum_mismatch');
+if(!cachedBytes){
  const response=await fetch(`https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_${target}.tar.gz`,{signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('pinned_scanner_download_failed');
  const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length>25*1024*1024||hash(bytes)!==expected)throw Error('scanner_checksum_mismatch');
- fs.writeFileSync(archive,bytes,{mode:0o600,flag:'wx'});
+ const descriptor=fs.openSync(archive,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_NOFOLLOW,0o600);try{fs.writeFileSync(descriptor,bytes);}finally{fs.closeSync(descriptor);}
 }
 const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'bookwell-secret-scan-'));
 try{
