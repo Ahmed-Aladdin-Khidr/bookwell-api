@@ -6,6 +6,7 @@ export function withCors(
   allowedOrigins = [
     "https://booking.aladdinpop.com",
     "https://bookwell-web.pages.dev",
+    "https://app.booking.aladdinpop.com",
   ],
 ) {
   const allowed = new Set(allowedOrigins);

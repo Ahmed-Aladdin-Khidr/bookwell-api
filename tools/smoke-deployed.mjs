@@ -26,7 +26,7 @@ assert.equal(
   me.headers.get("access-control-allow-origin"),
   "https://booking.aladdinpop.com",
 );
-for (const origin of ["https://bookwell-web.pages.dev"]) {
+for (const origin of ["https://bookwell-web.pages.dev", "https://app.booking.aladdinpop.com"]) {
   const response = await get("/me", { headers: { origin } });
   assert.equal(response.status, 401);
   assert.equal(response.headers.get("access-control-allow-origin"), origin);
