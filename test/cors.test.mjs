@@ -27,6 +27,10 @@ test("arbitrary, null and suffix-spoofed origins are rejected before storage", a
     "https://booking.aladdinpop.com.evil.invalid",
     "http://booking.aladdinpop.com",
     "https://api.booking.aladdinpop.com",
+    "http://app.booking.aladdinpop.com",
+    "https://app.booking.aladdinpop.com.evil.invalid",
+    "https://other.app.booking.aladdinpop.com",
+    "https://app.booking.aladdinpop.com:444",
   ]) {
     const result = await send("health", { origin: value });
     assert.equal(result.status, 403);
@@ -53,8 +57,8 @@ test("preflight permits only declared methods and headers, without needing beare
   assert.equal((await send("me", {}, "OPTIONS")).status, 403);
 });
 
-test("deployed React origin has exact private/preflight access without cookies or wildcard previews", async () => {
-  const origin = "https://bookwell-web.pages.dev";
+for (const origin of ["https://bookwell-web.pages.dev", "https://app.booking.aladdinpop.com"])
+test(`React origin ${origin} has exact private/preflight access without cookies or wildcard previews`, async () => {
   const privateRead = await send("me", { origin });
   assert.equal(privateRead.status, 401);
   assert.equal(privateRead.headers.get("access-control-allow-origin"), origin);
