@@ -12,20 +12,14 @@ if(!expected)throw Error('unsupported_scanner_platform');
 const repo=path.resolve(process.argv[2]||'.');
 const run=(command,args,options={})=>{const result=spawnSync(command,args,{encoding:'utf8',timeout:120000,maxBuffer:16*1024*1024,...options});if(result.error)throw Error('security_command_failed');return result;};
 if(run('git',['-C',repo,'rev-parse','--show-toplevel']).status!==0)throw Error('git_repository_required');
-const cache=path.join(os.tmpdir(),'bookwell-security-tools');fs.mkdirSync(cache,{recursive:true,mode:0o700});
-if(fs.statSync(cache).uid!==process.getuid?.())throw Error('owned_scanner_cache_required');
-const archive=path.join(cache,`gitleaks-${version}-${target}.tar.gz`),hash=value=>crypto.createHash('sha256').update(value).digest('hex');
-let cachedBytes;
-try{const descriptor=fs.openSync(archive,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);try{cachedBytes=fs.readFileSync(descriptor);}finally{fs.closeSync(descriptor);}}catch(error){if(error.code!=='ENOENT')throw Error('scanner_cache_read_failed');}
-if(cachedBytes&&hash(cachedBytes)!==expected)throw Error('scanner_cache_checksum_mismatch');
-if(!cachedBytes){
+const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
+const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'bookwell-secret-scan-'));
+try{
+ const archive=path.join(temporary,'verified-scanner.tar.gz');
  const response=await fetch(`https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_${target}.tar.gz`,{signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('pinned_scanner_download_failed');
  const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length>25*1024*1024||hash(bytes)!==expected)throw Error('scanner_checksum_mismatch');
- const descriptor=fs.openSync(archive,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_NOFOLLOW,0o600);try{fs.writeFileSync(descriptor,bytes);}finally{fs.closeSync(descriptor);}
-}
-const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'bookwell-secret-scan-'));
-try{
+ fs.writeFileSync(archive,bytes,{mode:0o600,flag:'wx'});
  const binary=path.join(temporary,'gitleaks'),extract=run('tar',['-xOf',archive,'gitleaks'],{encoding:null,maxBuffer:64*1024*1024});
  if(extract.status!==0||!extract.stdout?.length)throw Error('scanner_extract_failed');
  fs.writeFileSync(binary,extract.stdout,{mode:0o700});
