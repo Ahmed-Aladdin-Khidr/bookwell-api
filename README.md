@@ -111,3 +111,5 @@ Only the current assigned practitioner can confirm start/complete; ownership/rec
 Private routes use the same live Firebase verifier, no-store/CORS and pre-body limits as other account operations. Public reads create no guest identity. API account/admin activation remains disabled. See QUEUE-ACCEPTANCE.md for implementation evidence and remaining client/deployed launch gates.
 
 Private notification inbox0.11: typed appointment events and recipient rows are committed in the appointment transaction. Live-recipient reads and explicit immutable read acknowledgement are scoped to current patient/staff permissions. `NOTIFICATIONS-ACCEPTANCE.md` records database/HTTP evidence and remaining client/push/launch gates. No free-form patient messages or external notification URLs are accepted. Production account/admin activation remains disabled.
+
+The server-only [Calendly security foundation](docs/CALENDLY-OAUTH-SECURITY.md) provides PKCE and tenant/purpose-bound encrypted secret envelopes. It does not enable OAuth callbacks, provider connections or booking synchronization; those require persistent one-time attempts, live authorization and separate acceptance.
