@@ -26,6 +26,21 @@ assert.equal(
   me.headers.get("access-control-allow-origin"),
   "https://booking.aladdinpop.com",
 );
+for (const origin of ["https://bookwell-web.pages.dev"]) {
+  const response = await get("/me", { headers: { origin } });
+  assert.equal(response.status, 401);
+  assert.equal(response.headers.get("access-control-allow-origin"), origin);
+  const options = await get("/me", {
+    method: "OPTIONS",
+    headers: {
+      origin,
+      "access-control-request-method": "PATCH",
+      "access-control-request-headers": "Authorization, Content-Type",
+    },
+  });
+  assert.equal(options.status, 204);
+  assert.equal(options.headers.get("access-control-allow-origin"), origin);
+}
 assert.equal(
   (
     await get("/me", {
