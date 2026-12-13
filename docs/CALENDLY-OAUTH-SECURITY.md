@@ -1,0 +1,15 @@
+# Calendly server security foundation
+
+This focused dependency provides PKCE S256, opaque 256-bit OAuth state with a stored digest, ten-minute expiry, and AES256-GCM secret envelopes bound to the clinic, practitioner and purpose. It does not enable a route, register a provider app, save a connection, exchange tokens or send invitations. Existing booking/check-in and production flags remain unchanged.
+
+Before calling these utilities, the later service must reauthorize current practitioner membership on the server. Clinic ownership/receptionist rights alone never authorize connecting another clinician. The authorization URL contains only random state and public OAuth parameters, never clinic/account IDs or patient data. Keep its state, verifier and URL out of analytics/logs.
+
+Persist only the state digest, expiry, current clinic/practitioner binding and sealed verifier. Callback handling must atomically consume one matching unexpired attempt, reauthorize the same actor, reject replay/cross-tenant/cross-clinician requests and expire denied attempts. These persistence/route checks are intentionally still required; a cryptographic helper alone cannot prove one-time consumption. Do not enable production callbacks until they are implemented and race-tested against the actual D1 adapter.
+
+Supply a dedicated cryptographically random32-byte key as64lowercase hex characters through the protected server secret store. Never put it in source, client config, browser storage or plaintext D1. Each encryption uses a new96-bit nonce and authenticated context including provider/version/tenant/practitioner/purpose. Envelopes fail closed for corruption, wrong scope, wrong purpose, unsupported format or wrong key. Rotation needs a separately tested key-version/re-encryption migration before changing the deployed key; this foundation does not implement a keyring.
+
+The exact intended callback is https://api.booking.aladdinpop.com/v1/integrations/calendly/callback. No user-provided redirect/host is accepted. The code exchange, serialized refresh rotation, provider revocation, bounded webhook signature handling, scopes and tenant outbox remain separate implementation requirements. UI must request explicit clinician and patient consent before an invitation is created; provider failures must not undo Bookwell check-in.
+
+Verified13December2026: https://developer.calendly.com/docs/authentication/creating-an-oauth-app requires S256 PKCE and exact redirect registration; sandbox permits HTTPS callbacks. Public multi-account use requires OAuth: https://developer.calendly.com/docs/authentication/overview. No live OAuth/booking request was made for these tests.
+
+Validation uses the RFC7636 PKCE vector, independent nonce generation, authorization-bound verifier encryption, cross-clinic/practitioner/purpose/key rejection, ciphertext tampering and unsafe input/configuration. Full API tests and deployment dry run remain required before merging this foundation. Real provider/end-user acceptance is not claimed.
