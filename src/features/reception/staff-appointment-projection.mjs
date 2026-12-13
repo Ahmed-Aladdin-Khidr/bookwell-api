@@ -13,7 +13,6 @@ export function projectStaffAppointment(row, actor) {
   const result = {
     appointment: projectPatientAppointment(row),
     canManageConsultation:
-      row.kind === "clinic" &&
       row.practitionerAvailable === 1 &&
       actor?.id === row.assigned_practitioner_id &&
       ["practitioner", "dentist"].includes(actor?.role),

@@ -127,7 +127,10 @@ export function d1Video(database, { readUser, assertActive, now = Date.now }) {
       )
       .bind(id)
       .first();
-    if (!row) throw denied();
+    if (!row) {
+      await appointment(identity, id, clinicId, role);
+      throw new ApiFailure("video_not_requested", 404);
+    }
     return owned(identity, row.id, clinicId);
   }
   function constrained(error) {
