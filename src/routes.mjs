@@ -17,6 +17,52 @@ const fixed = new Map([
 ]);
 export function resolveRoute(path) {
   if (fixed.has(path)) return fixed.get(path);
+  const videoId =
+    "([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})";
+  const myVideo = new RegExp(
+    "^/v1/me/appointments/" + videoId + "/video$",
+  ).exec(path);
+  if (myVideo)
+    return {
+      kind: "myVideo",
+      appointmentId: myVideo[1],
+      methods: ["GET", "POST"],
+    };
+  const clinicVideo = new RegExp(
+    "^/v1/clinics/([1-9][0-9]{0,15})/appointments/" +
+      videoId +
+      "/video(/admit)?$",
+  ).exec(path);
+  if (clinicVideo) {
+    const clinicId = Number(clinicVideo[1]);
+    return Number.isSafeInteger(clinicId)
+      ? {
+          kind: clinicVideo[3] ? "videoAdmission" : "clinicVideo",
+          clinicId,
+          appointmentId: clinicVideo[2],
+          methods: clinicVideo[3] ? ["POST"] : ["GET"],
+        }
+      : null;
+  }
+  const video = new RegExp("^/v1/video/" + videoId + "(/signals|/end)?$").exec(
+    path,
+  );
+  if (video)
+    return {
+      kind:
+        video[2] === "/signals"
+          ? "videoSignals"
+          : video[2] === "/end"
+            ? "videoEnd"
+            : "videoSession",
+      sessionId: video[1],
+      methods:
+        video[2] === "/signals"
+          ? ["GET", "POST"]
+          : video[2] === "/end"
+            ? ["POST"]
+            : ["GET"],
+    };
   const notificationRead =
     /^\/v1\/me\/notifications\/([1-9][0-9]{0,15})\/read$/.exec(path);
   if (notificationRead) {

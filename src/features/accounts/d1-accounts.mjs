@@ -1,3 +1,4 @@
+import { d1Video } from "../video/d1-video.mjs";
 import { d1Notifications } from "../notifications/d1-notifications.mjs";
 import { d1StaffQueue } from "../queue/d1-staff-queue.mjs";
 import { d1Queue } from "../queue/d1-queue.mjs";
@@ -65,6 +66,7 @@ export function d1Accounts(database, { invitationKey, now } = {}) {
     now,
   });
   return {
+    ...d1Video(database, { readUser, assertActive, now }),
     ...d1Notifications(database, { readUser, assertActive, now }),
     ...d1Queue(database, { readUser, assertActive, now }),
     ...d1StaffQueue(database, { readUser, assertActive, now }),
