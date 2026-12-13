@@ -91,8 +91,9 @@ test("admission atomically starts only a video appointment, rotates epoch, prese
   assert.equal(ended.status, "completed");
   assert.equal(ended.consultation_completed_at, f.now());
   const inbox = await f.accounts.getMyNotifications(who("patient"));
+  assert.equal(inbox.notifications.some((item) => item.kind === "consultation_started"), false);
   assert.ok(
-    inbox.notifications.some((item) => item.kind === "consultation_started"),
+    inbox.notifications.some((item) => item.kind === "video_admitted"),
   );
   assert.ok(
     inbox.notifications.some((item) => item.kind === "consultation_completed"),
