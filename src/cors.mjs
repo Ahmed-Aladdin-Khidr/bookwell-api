@@ -3,7 +3,10 @@ import { resolveRoute } from "./routes.mjs";
 const permittedHeaders = new Set(["authorization", "content-type"]);
 export function withCors(
   handle,
-  allowedOrigins = ["https://booking.aladdinpop.com"],
+  allowedOrigins = [
+    "https://booking.aladdinpop.com",
+    "https://bookwell-web.pages.dev",
+  ],
 ) {
   const allowed = new Set(allowedOrigins);
   return async (request) => {

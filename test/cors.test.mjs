@@ -21,6 +21,9 @@ test("arbitrary, null and suffix-spoofed origins are rejected before storage", a
   for (const value of [
     "null",
     "https://evil.invalid",
+    "https://bookwell-web.pages.dev.evil.invalid",
+    "https://other.bookwell-web.pages.dev",
+    "http://bookwell-web.pages.dev",
     "https://booking.aladdinpop.com.evil.invalid",
     "http://booking.aladdinpop.com",
     "https://api.booking.aladdinpop.com",
@@ -48,4 +51,30 @@ test("preflight permits only declared methods and headers, without needing beare
       403,
     );
   assert.equal((await send("me", {}, "OPTIONS")).status, 403);
+});
+
+test("deployed React origin has exact private/preflight access without cookies or wildcard previews", async () => {
+  const origin = "https://bookwell-web.pages.dev";
+  const privateRead = await send("me", { origin });
+  assert.equal(privateRead.status, 401);
+  assert.equal(privateRead.headers.get("access-control-allow-origin"), origin);
+  assert.equal(
+    privateRead.headers.get("access-control-allow-credentials"),
+    null,
+  );
+  assert.equal(privateRead.headers.get("cache-control"), "no-store");
+  const preflight = await send(
+    "me",
+    {
+      origin,
+      "access-control-request-method": "PATCH",
+      "access-control-request-headers": "Authorization, Content-Type",
+    },
+    "OPTIONS",
+  );
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+  const publicRead = await send("health", { origin });
+  assert.equal(publicRead.status, 200);
+  assert.equal(publicRead.headers.get("access-control-allow-origin"), origin);
 });
