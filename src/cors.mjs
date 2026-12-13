@@ -19,12 +19,25 @@ export function withCors(
     };
     if (origin !== null && !allowed.has(origin))
       return new Response(null, { status: 403, headers: base });
+    const route = resolveRoute(new URL(request.url).pathname);
+    if (
+      ["calendlyAuthorize", "calendlyComplete"].includes(route?.kind) &&
+      origin !== null &&
+      origin !== "https://app.booking.aladdinpop.com"
+    )
+      return new Response(null, { status: 403, headers: base });
+    const credentialedIntegration =
+      origin === "https://app.booking.aladdinpop.com" &&
+      ["calendlyAuthorize", "calendlyComplete"].includes(route?.kind);
     const cors =
       origin === null
         ? {}
         : {
             "access-control-allow-origin": origin,
             "access-control-expose-headers": "X-Request-Id",
+            ...(credentialedIntegration
+              ? { "access-control-allow-credentials": "true" }
+              : {}),
           };
     if (request.method === "OPTIONS") {
       const requested = request.headers.get("access-control-request-method");

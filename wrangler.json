@@ -15,7 +15,8 @@
   "vars": {
     "ACCOUNT_API_ENABLED": "false",
     "FIREBASE_WEB_API_KEY": "AIzaSyBExSyIuAMj4WGXa5MhDQGSEr1Yb1HvxPE",
-    "PLATFORM_ADMIN_ENABLED": "false"
+    "PLATFORM_ADMIN_ENABLED": "false",
+    "CALENDLY_CONNECTION_ENABLED": "false"
   },
   "d1_databases": [
     {
