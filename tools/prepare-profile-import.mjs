@@ -10,9 +10,16 @@ export function prepareFiles(snapshotFile, uidFile, outputDirectory) {
  const parent=fs.realpathSync(path.dirname(output));
  if(output.startsWith(root+path.sep)||parent===root||parent.startsWith(root+path.sep)||fs.existsSync(output))throw Error('private_new_output_required');
  const read=(file)=>{
-  const stat=fs.lstatSync(file);
-  if(!stat.isFile()||stat.isSymbolicLink()||stat.size>2097152||(stat.mode&0o077)!==0)throw Error('private_input_required');
-  return fs.readFileSync(file,'utf8');
+  let descriptor;
+  try{descriptor=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);}catch{throw Error('private_input_required');}
+  try{
+   const stat=fs.fstatSync(descriptor);
+   if(!stat.isFile()||stat.size>2097152||(stat.mode&0o077)!==0)throw Error('private_input_required');
+   const bytes=Buffer.alloc(2097153);let length=0;
+   while(length<bytes.length){const count=fs.readSync(descriptor,bytes,length,bytes.length-length,null);if(!count)break;length+=count;}
+   if(length>2097152)throw Error('private_input_required');
+   return bytes.subarray(0,length).toString('utf8');
+  }finally{fs.closeSync(descriptor);}
  };
  const snapshot=read(snapshotFile);let uids;
  try{uids=JSON.parse(read(uidFile));}catch{throw Error('private_uid_mapping_required');}

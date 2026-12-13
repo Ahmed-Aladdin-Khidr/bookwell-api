@@ -15,11 +15,12 @@ if(run('git',['-C',repo,'rev-parse','--show-toplevel']).status!==0)throw Error('
 const cache=path.join(os.tmpdir(),'bookwell-security-tools');fs.mkdirSync(cache,{recursive:true,mode:0o700});
 if(fs.statSync(cache).uid!==process.getuid?.())throw Error('owned_scanner_cache_required');
 const archive=path.join(cache,`gitleaks-${version}-${target}.tar.gz`),hash=value=>crypto.createHash('sha256').update(value).digest('hex');
-if(!fs.existsSync(archive)||hash(fs.readFileSync(archive))!==expected){
+if(fs.existsSync(archive)&&hash(fs.readFileSync(archive))!==expected)throw Error('scanner_cache_checksum_mismatch');
+if(!fs.existsSync(archive)){
  const response=await fetch(`https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_${target}.tar.gz`,{signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('pinned_scanner_download_failed');
  const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length>25*1024*1024||hash(bytes)!==expected)throw Error('scanner_checksum_mismatch');
- fs.writeFileSync(archive,bytes,{mode:0o600});
+ fs.writeFileSync(archive,bytes,{mode:0o600,flag:'wx'});
 }
 const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'bookwell-secret-scan-'));
 try{
