@@ -1,3 +1,4 @@
+import { d1PushInstallations } from "../push/d1-installations.mjs";
 import { d1CalendlyConnections } from "../calendly/d1-connections.mjs";
 import { d1CalendlyCallback } from "../calendly/d1-oauth-callback.mjs";
 import { d1Video } from "../video/d1-video.mjs";
@@ -22,7 +23,10 @@ export async function identityHash(uid) {
     byte.toString(16).padStart(2, "0"),
   ).join("");
 }
-export function d1Accounts(database, { invitationKey, now, calendly } = {}) {
+export function d1Accounts(
+  database,
+  { invitationKey, now, calendly, push } = {},
+) {
   async function assertActive(identity) {
     if (!identity?.uid || identity.emailVerified !== true)
       throw new ApiFailure("verification_required", 403);
@@ -83,6 +87,18 @@ export function d1Accounts(database, { invitationKey, now, calendly } = {}) {
     : {};
   return {
     ...integration,
+    ...(push
+      ? d1PushInstallations(database, { readUser, assertActive, now, ...push })
+      : {
+          async getMyPushConfiguration(identity) {
+            await readUser(identity);
+            return {
+              webAvailable: false,
+              androidAvailable: false,
+              vapidPublicKey: null,
+            };
+          },
+        }),
     ...d1Video(database, { readUser, assertActive, now }),
     ...d1Notifications(database, { readUser, assertActive, now }),
     ...d1Queue(database, { readUser, assertActive, now }),

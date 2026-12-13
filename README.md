@@ -121,3 +121,7 @@ The0.14 backend implements bearer-authenticated connection settings, browser-bou
 `CALENDLY_CONNECTION_ENABLED` defaults tofalse independently of account activation. Keep it off until personal sandbox credentials, real browser consent/return, React/native settings and platform analytics acceptance pass. `CALENDLY_CLIENT_ID`, `CALENDLY_CLIENT_SECRET` and a dedicated32-byte hex `CALENDLY_TOKEN_KEY` are server-only secrets; never put them in clients, source or logs. Existing encrypted records require a tested key migration before rotation. No automatic booking mirroring, webhooks, patient sharing or outgoing invitations are implemented by this connection feature; they remain a separate consented feature.
 
 Minute maintenance processes at most three revocation jobs, bounds retries and clears expired authentication attempts/old command receipts. It never deletes clinic bookings. See docs/CALENDLY-CONNECTION-FLOW.md for implementation and remaining acceptance.
+
+## Supported push (gated)
+
+SDK0.15 private push operations, encrypted installation capabilities and a durable role-checked notification outbox are implemented behind `PUSH_ENABLED=false`. Payloads contain generic EN/AR update text only. See [push acceptance](PUSH-ACCEPTANCE.md) for security, delivery semantics, local runtime proof and required browser/Android/provider acceptance. Production signup remains gated pending core migration and release acceptance; a green backend build is not a public launch.

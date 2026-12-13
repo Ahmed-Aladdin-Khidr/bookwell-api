@@ -1,3 +1,5 @@
+import { pushOptions } from "./features/push/config.mjs";
+import { dispatchPush } from "./features/push/d1-delivery.mjs";
 import { calendlyOptions } from "./features/calendly/config.mjs";
 import { expireVideoSessions } from "./features/video/d1-video.mjs";
 import { publicQueue } from "./features/queue/d1-queue.mjs";
@@ -17,8 +19,9 @@ import { createApp } from "./app.mjs";
 import { d1EventStore } from "./events.mjs";
 // Bind only a dedicated Bookwell D1 database after migration/acceptance.
 export default {
-  fetch: (request, env) =>
-    createApp({
+  fetch: async (request, env, ctx) => {
+    const push = pushOptions(env);
+    const response = await createApp({
       queue: env?.DB ? publicQueue(env.DB) : undefined,
       directory: env?.DB ? publicDirectory(env.DB) : undefined,
       availability: env?.DB ? publicAvailability(env.DB) : undefined,
@@ -43,6 +46,7 @@ export default {
           ? d1Accounts(env.DB, {
               invitationKey: env.INVITATION_LINK_KEY,
               calendly: calendlyOptions(env),
+              push,
             })
           : undefined,
       accountLimiter: cloudflareAccountLimiter(env),
@@ -53,11 +57,23 @@ export default {
         if (!ip) return false;
         return (await env.EVENT_RATE_LIMITER.limit({ key: ip })).success;
       },
-    })(request),
+    })(request);
+    if (
+      push &&
+      ctx?.waitUntil &&
+      request.method !== "GET" &&
+      response.ok &&
+      new URL(request.url).pathname !== "/v1/events"
+    )
+      ctx.waitUntil(dispatchPush(env.DB, push).catch(() => {}));
+    return response;
+  },
   scheduled: async (_event, env) => {
     if (env?.DB) {
       if (_event?.cron === "* * * * *") {
         await expireVideoSessions(env.DB);
+        const push = pushOptions(env);
+        if (push) await dispatchPush(env.DB, { ...push, limit: 5 });
         const integration = calendlyOptions(env);
         if (integration)
           await d1Accounts(env.DB, {

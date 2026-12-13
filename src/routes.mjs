@@ -1,5 +1,11 @@
 const fixed = new Map([
   [
+    "/v1/me/push/configuration",
+    { kind: "pushConfiguration", methods: ["GET"] },
+  ],
+  ["/v1/me/push/web", { kind: "pushWeb", methods: ["POST"] }],
+  ["/v1/me/push/android", { kind: "pushAndroid", methods: ["POST"] }],
+  [
     "/v1/integrations/calendly/callback",
     { kind: "calendlyCallback", methods: ["GET"] },
   ],
@@ -21,6 +27,16 @@ const fixed = new Map([
 ]);
 export function resolveRoute(path) {
   if (fixed.has(path)) return fixed.get(path);
+  const push =
+    /^\/v1\/me\/push\/installations\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(\/test)?$/.exec(
+      path,
+    );
+  if (push)
+    return {
+      kind: push[2] ? "pushTest" : "pushInstallation",
+      installationId: push[1],
+      methods: push[2] ? ["POST"] : ["GET", "DELETE"],
+    };
   const calendly =
     /^\/v1\/clinics\/([1-9][0-9]{0,15})\/integrations\/calendly(\/authorize|\/complete)?$/.exec(
       path,

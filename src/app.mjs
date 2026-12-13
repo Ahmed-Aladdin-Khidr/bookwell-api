@@ -36,7 +36,7 @@ function createHandler({
       reply({ code, requestId }, status, extraHeaders);
     const url = new URL(request.url);
     if (url.pathname === "/v1/health" && request.method === "GET")
-      return reply({ status: "ok", contractVersion: "0.14.0" });
+      return reply({ status: "ok", contractVersion: "0.15.0" });
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") return error("method_not_allowed", 405);
       if (
@@ -255,6 +255,31 @@ function createHandler({
       }
     }
     try {
+      if (route.kind.startsWith("push")) {
+        if (url.search) return error("invalid_request", 400);
+        const method =
+          route.kind === "pushConfiguration"
+            ? "getMyPushConfiguration"
+            : route.kind === "pushWeb"
+              ? "registerMyWebPush"
+              : route.kind === "pushAndroid"
+                ? "registerMyAndroidPush"
+                : route.kind === "pushTest"
+                  ? "testMyPushInstallation"
+                  : request.method === "DELETE"
+                    ? "disableMyPushInstallation"
+                    : "getMyPushInstallation";
+        if (typeof accounts[method] !== "function")
+          return error("service_not_ready", 503);
+        const args = [identity];
+        if (route.installationId) args.push(route.installationId);
+        if (request.method !== "GET")
+          args.push(await readJson(request, { limit: 8192 }));
+        return reply(
+          await accounts[method](...args),
+          route.kind === "pushTest" ? 202 : 200,
+        );
+      }
       if (
         [
           "calendlyConnection",

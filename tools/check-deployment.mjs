@@ -61,3 +61,5 @@ assert.equal(
   "false",
   "Calendly activation requires its separate provider/browser/client acceptance",
 );
+
+assert.equal(config.vars.PUSH_ENABLED,'false','Push activation requires provider and client acceptance');
