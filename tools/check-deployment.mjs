@@ -63,7 +63,9 @@ assert.equal(
   "Calendly activation requires its separate provider/browser/client acceptance",
 );
 
-assert.equal(config.vars.PUSH_ENABLED,'false','Push activation requires provider and client acceptance');
+assert.equal(config.vars.PUSH_ENABLED,'true','Supported push uses the reviewed provider evidence and runtime deferral');
+assert.ok(config.compatibility_flags.includes('nodejs_compat'),'Push signing requires actual Node-compatible Worker crypto');
+assert.ok(config.compatibility_flags.includes('fetch_redirect_error'),'Provider requests must reject redirects');
 
 const cutover = JSON.parse(fs.readFileSync(new URL('../release/account-cutover.json', import.meta.url)));
 assert.equal(cutover.format, 1);

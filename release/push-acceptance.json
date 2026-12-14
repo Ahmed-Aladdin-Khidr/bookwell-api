@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "senderSha256": "2f555a8dde97c1e549ca724c79fc6a251bd943f5b68eadb5a6c08b6f7562ded1",
+  "webEnglishReceived": true,
+  "webArabicReceived": true,
+  "androidFcmForegroundReceived": true,
+  "permissionDenialAccepted": true,
+  "osNotificationTapCompleted": false,
+  "mobileRuntimeDeferralAuthorized": true,
+  "clinicalDetailsInPush": false
+}

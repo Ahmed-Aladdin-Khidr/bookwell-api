@@ -23,9 +23,12 @@ export default {
         ),
       },
     };
+    const rsa=await crypto.subtle.generateKey({name:"RSASSA-PKCS1-v1_5",modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:"SHA-256"},true,["sign","verify"]);
+    const pem="-----BEGIN PRIVATE KEY-----\n"+Buffer.from(await crypto.subtle.exportKey("pkcs8",rsa.privateKey)).toString("base64").match(/.{1,64}/g).join("\n")+"\n-----END PRIVATE KEY-----";
     let encrypted = false;
     const sender = createPushSender({
       vapid: { ...generateVAPIDKeys(), subject: "mailto:test@example.invalid" },
+      serviceAccount:{clientEmail:"bookwell-notifications@bookwell-77703.iam.gserviceaccount.com",privateKey:pem},
       fetcher: async (url, options) => {
         encrypted =
           url === subscription.endpoint &&
@@ -50,6 +53,7 @@ export default {
       encrypted,
       accepted: delivered.accepted,
       privateStorage: !sealed.includes(subscription.endpoint),
+      androidReady: sender.androidAvailable,
       roundtrip: opened.endpoint === subscription.endpoint,
     });
   },

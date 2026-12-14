@@ -9,6 +9,7 @@ import { Miniflare } from "miniflare";
 test("production Wrangler bundle encrypts and signs synthetic Web Push in workerd", async () => {
   const dir = await mkdtemp(join(tmpdir(), "bookwell-push-runtime-"));
   let mf;
+  const production=JSON.parse(await readFile("wrangler.json","utf8"));
   try {
     const config = join(dir, "wrangler.json");
     await writeFile(
@@ -17,7 +18,7 @@ test("production Wrangler bundle encrypts and signs synthetic Web Push in worker
         name: "push-runtime-probe",
         main: resolve("test/support/push-runtime-worker.mjs"),
         compatibility_date: "2026-12-12",
-        compatibility_flags: ["nodejs_compat"],
+        compatibility_flags: production.compatibility_flags,
       }),
     );
     execFileSync(
@@ -47,7 +48,7 @@ test("production Wrangler bundle encrypts and signs synthetic Web Push in worker
           config: {
             name: "push-runtime",
             compatibilityDate: "2026-12-12",
-            compatibilityFlags: ["nodejs_compat"],
+            compatibilityFlags: production.compatibility_flags,
             manifest: {
               mainModule: "index.mjs",
               modules: { "index.mjs": { type: "esm", contents: script } },
@@ -63,6 +64,7 @@ test("production Wrangler bundle encrypts and signs synthetic Web Push in worker
       encrypted: true,
       accepted: true,
       privateStorage: true,
+      androidReady: true,
       roundtrip: true,
     });
   } finally {
