@@ -233,7 +233,7 @@ function createHandler({
         if (!(await accountLimiter(request, "request")))
           return error("rate_limited", 429, { "retry-after": "60" });
       } catch {
-        return error("temporarily_unavailable", 503);
+        return error("temporarily_unavailable", 503, {"x-bookwell-service-stage":"request_limit"});
       }
     }
     let identity;
@@ -241,7 +241,7 @@ function createHandler({
       identity = await verifyIdentity(match[1]);
     } catch (failure) {
       if (failure instanceof ApiFailure && failure.status === 503)
-        return error(failure.code, 503);
+        return error(failure.code, 503, {"x-bookwell-service-stage":"identity"});
       return error("sign_in_required", 401);
     }
     if (!identity?.uid || identity.emailVerified !== true)
@@ -251,7 +251,7 @@ function createHandler({
         if (!(await accountLimiter(request, "write", identity)))
           return error("rate_limited", 429, { "retry-after": "60" });
       } catch {
-        return error("temporarily_unavailable", 503);
+        return error("temporarily_unavailable", 503, {"x-bookwell-service-stage":"write_limit"});
       }
     }
     try {
@@ -630,8 +630,8 @@ function createHandler({
       return error("not_found", 404);
     } catch (failure) {
       return failure instanceof ApiFailure
-        ? error(failure.code, failure.status)
-        : error("temporarily_unavailable", 503);
+        ? error(failure.code, failure.status, failure.status === 503 ? {"x-bookwell-service-stage":"account"} : {})
+        : error("temporarily_unavailable", 503, {"x-bookwell-service-stage":"account"});
     }
   };
 }
