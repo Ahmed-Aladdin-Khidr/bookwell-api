@@ -17,7 +17,7 @@
     }
   ],
   "vars": {
-    "ACCOUNT_API_ENABLED": "false",
+    "ACCOUNT_API_ENABLED": "true",
     "PUSH_ENABLED": "false",
     "FIREBASE_WEB_API_KEY": "AIzaSyBExSyIuAMj4WGXa5MhDQGSEr1Yb1HvxPE",
     "PLATFORM_ADMIN_ENABLED": "false",

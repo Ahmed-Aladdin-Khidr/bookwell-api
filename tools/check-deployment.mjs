@@ -11,8 +11,8 @@ assert.deepEqual(config.routes, [
 ]);
 assert.equal(
   config.vars.ACCOUNT_API_ENABLED,
-  "false",
-  "Account activation needs its own migration/acceptance change",
+  "true",
+  "Core accounts use the reviewed fresh-identity cutover",
 );
 assert.equal(config.workers_dev, false);
 assert.equal(config.preview_urls, false);
@@ -64,3 +64,14 @@ assert.equal(
 );
 
 assert.equal(config.vars.PUSH_ENABLED,'false','Push activation requires provider and client acceptance');
+
+const cutover = JSON.parse(fs.readFileSync(new URL('../release/account-cutover.json', import.meta.url)));
+assert.equal(cutover.format, 1);
+assert.equal(cutover.legacyProfileDecision, 'preserve-private-start-fresh');
+assert.equal(cutover.identityImportPerformed, false);
+assert.equal(cutover.pauseResumeVerified, true);
+assert.equal(cutover.legacyClinicGateFrozen, true);
+assert.match(cutover.finalArchiveSha256, /^[a-f0-9]{64}$/);
+assert.equal(cutover.destinationAccountsBeforeActivation, 0);
+assert.equal(cutover.destinationClinicalRowsBeforeActivation, 0);
+assert.equal(cutover.migrationCount, 19);
