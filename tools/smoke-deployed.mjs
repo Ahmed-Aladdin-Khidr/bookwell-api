@@ -2,7 +2,7 @@ import validateQueue from "@aladdin/bookwell-contract/validators/clinic-queue";
 import validatePublicSlots from "@aladdin/bookwell-contract/validators/public-slot-page";
 import validateDirectoryPage from "@aladdin/bookwell-contract/validators/directory-page";
 import assert from "node:assert/strict";
-const base = "https://api.booking.aladdinpop.com/v1";
+const base = "https://api.bookwell.aladdinpop.com/v1";
 const get = (path, options = {}) =>
   fetch(base + path, {
     ...options,
@@ -29,6 +29,7 @@ assert.equal(
 for (const origin of [
   "https://bookwell-web.pages.dev",
   "https://app.booking.aladdinpop.com",
+  "https://app.bookwell.aladdinpop.com",
 ]) {
   const response = await get("/me", { headers: { origin } });
   assert.equal(response.status, 401);
@@ -50,7 +51,7 @@ assert.equal(
       headers: { authorization: "Bearer synthetic-invalid-token" },
     })
   ).status,
-  503,
+  401,
 );
 assert.equal(
   (
@@ -123,7 +124,7 @@ assert.equal(
       headers: { authorization: "Bearer synthetic-invalid-token" },
     })
   ).status,
-  503,
+  401,
 );
 assert.equal(
   (
@@ -154,8 +155,9 @@ if (directoryPage.clinics.length) {
   assert.equal(validateQueue(await response.json()), true);
 }
 
-// No booking records are created by deployment acceptance while account writes are gated.
+// No records are created: deployment acceptance uses missing or malformed identities only.
 for (const [route, method] of [
+  ["/session", "POST"],
   ["/clinics/1/appointments/11111111-1111-4111-8111-111111111111", "GET"],
   ["/me/notifications", "GET"],
   ["/me/notifications/1/read", "POST"],
@@ -192,7 +194,7 @@ for (const [route, method] of [
         headers: { authorization: "Bearer synthetic-invalid-token" },
       })
     ).status,
-    503,
+    route.startsWith("/platform/") ? 503 : 401,
   );
   assert.equal(
     (

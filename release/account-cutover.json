@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "checkedAt": "2026-12-14T02:58:45.164Z",
+  "legacySourceRelease": "2955d766695e401352074aeea76301fffa512980",
+  "finalArchiveSha256": "819820f276b04932af1d2360807c5a7074a1070ccbd15575532be4e0fdf82eb3",
+  "legacyProfileDecision": "preserve-private-start-fresh",
+  "preservedProfiles": 1,
+  "identityImportPerformed": false,
+  "pauseResumeVerified": true,
+  "legacyClinicGateFrozen": true,
+  "destinationAccountsBeforeActivation": 0,
+  "destinationClinicalRowsBeforeActivation": 0,
+  "migrationCount": 19
+}

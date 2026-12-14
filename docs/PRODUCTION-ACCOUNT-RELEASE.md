@@ -1,0 +1,11 @@
+# Core account activation
+
+This focused release enables only ACCOUNT_API_ENABLED. Push, platform administration and Calendly retain separate disabled flags and release gates. The existing account API continues to require verified Firebase Google/password identities, current provider account liveness, server tenancy checks and both edge rate-limit bindings. No identity-validation bypass or data import is added.
+
+The user approved preserving the unmatched WordPress profile privately and starting a fresh SaaS profile. Email is not an identity mapping. The final private format2 profile archive was captured under the frozen clinic gate after an exercised pause/resume rollback; one preserved profile and zero clinical records. Archive hash and numeric pre-activation evidence are in release/account-cutover.json. No personal fields or UID are published. The dedicated D1 database was verified under the personal Cloudflare owner with all nineteen migrations and zero account/clinical rows before activation.
+
+The first pause proof used an incorrect expectation that the studio services endpoint should return200. Actual inspection and source show the still-active SaaS presentation deliberately retires that separate demo namespace with410/bookwell_demo_retired. The corrected second proof preserved that exact response while the clinic namespace changed503/clinic_migration_pending →401/sign_in_required on resume, then returned503 on final pause. Studio presentation/API restoration is a separate feature.
+
+Deployment smoke uses malformed or missing identities only and creates no accounts/bookings. It must show401 for malformed tokens on enabled account routes, while disabled platform routes remain503 with a supplied token. The primary smoke target is api.bookwell.aladdinpop.com. Real production clinic/account journeys remain to be accepted after activation; this document does not claim public MVP completion.
+
+Rollback: revert ACCOUNT_API_ENABLED to false through its own reviewed deployment; retain D1 rows and the private archive. Do not delete records, restore an empty database over new workspaces or resume the old clinic API while new writes are accepted. Investigate and reconcile any divergence before changing the legacy gate. QA account deletion remains a prelaunch acceptance step.
