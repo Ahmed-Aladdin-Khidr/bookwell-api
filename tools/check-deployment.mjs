@@ -47,8 +47,8 @@ assert.equal(
 
 assert.equal(
   config.vars.PLATFORM_ADMIN_ENABLED,
-  "false",
-  "Platform activation needs verified personal allowlist configuration and acceptance",
+  "true",
+  "Platform access remains limited to the verified encrypted personal allowlist",
 );
 
 assert.deepEqual(
@@ -77,3 +77,9 @@ assert.match(cutover.finalArchiveSha256, /^[a-f0-9]{64}$/);
 assert.equal(cutover.destinationAccountsBeforeActivation, 0);
 assert.equal(cutover.destinationClinicalRowsBeforeActivation, 0);
 assert.equal(cutover.migrationCount, 19);
+
+const admin = JSON.parse(fs.readFileSync(new URL('../release/platform-admin-acceptance.json', import.meta.url)));
+assert.equal(admin.encryptedPersonalAllowlistVerified, true);
+assert.equal(admin.nonAdminDeniedLocally, true);
+assert.equal(admin.pauseResumeAuditVerifiedLocally, true);
+assert.equal(admin.productionAcceptanceRequired, true);
