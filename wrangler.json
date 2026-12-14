@@ -70,5 +70,8 @@
     "required": [
       "INVITATION_LINK_KEY"
     ]
-  }
+  },
+  "compatibility_flags": [
+    "fetch_redirect_error"
+  ]
 }
