@@ -2,6 +2,8 @@ import validateQueue from "@aladdin/bookwell-contract/validators/clinic-queue";
 import validatePublicSlots from "@aladdin/bookwell-contract/validators/public-slot-page";
 import validateDirectoryPage from "@aladdin/bookwell-contract/validators/directory-page";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+const deployment = JSON.parse(fs.readFileSync(new URL("../wrangler.json", import.meta.url)));
 const base = "https://api.bookwell.aladdinpop.com/v1";
 const get = (path, options = {}) =>
   fetch(base + path, {
@@ -194,7 +196,7 @@ for (const [route, method] of [
         headers: { authorization: "Bearer synthetic-invalid-token" },
       })
     ).status,
-    route.startsWith("/platform/") ? 503 : 401,
+    route.startsWith("/platform/") && deployment.vars.PLATFORM_ADMIN_ENABLED !== "true" ? 503 : 401,
   );
   assert.equal(
     (
@@ -212,5 +214,5 @@ for (const [route, method] of [
 }
 
 console.log(
-  "Live API health, JSON, private headers, CORS, disabled accounts, invitation routing/body-only guards public directory/availability projections, private slot/booking/arrival/check-in/platform/queue/consultation guards and analytics opt-out passed. No patient/account writes.",
+  "Live API health, JSON, private headers, CORS, account authentication, invitation routing/body-only guards public directory/availability projections, private slot/booking/arrival/check-in/platform/queue/consultation guards and analytics opt-out passed. No patient/account writes.",
 );
