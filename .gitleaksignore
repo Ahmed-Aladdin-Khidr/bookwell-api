@@ -3,3 +3,6 @@
 191b952baf5cd08a94efbb2f22ce67b59a0eee4c:wrangler.json:gcp-api-key:17
 ba50473c1fa0fad6696f8ff989d6d37377a9a148:wrangler.json:gcp-api-key:17
 e58b726308d69bd10ee16e4305bf5f9f14dfc0e5:wrangler.json:gcp-api-key:17
+
+# Runtime-generated ephemeral RSA fixture: PEM envelope plus crypto.subtle output, no stored key.
+1776cdd700207c24ff9c3a2f5c2d1801f38dd234:test/support/push-runtime-worker.mjs:private-key:27

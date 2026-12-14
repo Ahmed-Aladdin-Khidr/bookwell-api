@@ -18,7 +18,7 @@
   ],
   "vars": {
     "ACCOUNT_API_ENABLED": "true",
-    "PUSH_ENABLED": "false",
+    "PUSH_ENABLED": "true",
     "FIREBASE_WEB_API_KEY": "AIzaSyBExSyIuAMj4WGXa5MhDQGSEr1Yb1HvxPE",
     "PLATFORM_ADMIN_ENABLED": "false",
     "CALENDLY_CONNECTION_ENABLED": "false"
@@ -72,6 +72,7 @@
     ]
   },
   "compatibility_flags": [
-    "fetch_redirect_error"
+    "fetch_redirect_error",
+    "nodejs_compat"
   ]
 }
