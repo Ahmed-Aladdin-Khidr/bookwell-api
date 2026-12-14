@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "encryptedPersonalAllowlistVerified": true,
+  "nonAdminDeniedLocally": true,
+  "pauseResumeAuditVerifiedLocally": true,
+  "mobileViewportWidth": 390,
+  "productionAcceptanceRequired": true,
+  "identityValuesIncluded": false,
+  "secretValuesIncluded": false
+}

@@ -20,7 +20,7 @@
     "ACCOUNT_API_ENABLED": "true",
     "PUSH_ENABLED": "true",
     "FIREBASE_WEB_API_KEY": "AIzaSyBExSyIuAMj4WGXa5MhDQGSEr1Yb1HvxPE",
-    "PLATFORM_ADMIN_ENABLED": "false",
+    "PLATFORM_ADMIN_ENABLED": "true",
     "CALENDLY_CONNECTION_ENABLED": "false"
   },
   "d1_databases": [
