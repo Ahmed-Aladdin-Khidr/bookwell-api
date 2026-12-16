@@ -180,3 +180,51 @@ test("advance confirmation reserves without faking presence; explicit clinic rej
     "open",
   );
 });
+test("office may capture missing legacy contact at arrival without changing a global account", async (t) => {
+  const f = await fixture(t),
+    slot = await f.slot(),
+    record = await f.accounts.bookAppointment(who("patient"), f.input(slot.id));
+  f.sqlite
+    .prepare(
+      "UPDATE appointments SET patient_contact_name=NULL,patient_contact_phone=NULL WHERE id=?",
+    )
+    .run(record.id);
+  f.sqlite
+    .prepare("UPDATE accounts SET name='',phone='' WHERE id=?")
+    .run(f.users.patient.id);
+  const input = { confirmPresent: true, patientPhone: "+12025550125" };
+  await rejects(
+    () =>
+      f.accounts.confirmAppointmentCheckIn(
+        who("reception"),
+        f.clinic.clinicId,
+        record.id,
+        input,
+      ),
+    "invalid_check_in",
+  );
+  const checked = await f.accounts.confirmAppointmentCheckIn(
+    who("reception"),
+    f.clinic.clinicId,
+    record.id,
+    { ...input, patientName: "Legacy Desk Name" },
+  );
+  assert.equal(checked.appointment.status, "checked_in");
+  assert.equal(checked.patient.name, "Legacy Desk Name");
+  assert.equal(checked.patient.phone, input.patientPhone);
+  const global = f.sqlite
+    .prepare("SELECT name,phone FROM accounts WHERE id=?")
+    .get(f.users.patient.id);
+  assert.equal(global.name, "");
+  assert.equal(global.phone, "");
+  await rejects(
+    () =>
+      f.accounts.confirmAppointmentCheckIn(
+        who("reception"),
+        f.clinic.clinicId,
+        record.id,
+        { ...input, patientPhone: "+12025550126" },
+      ),
+    "contact_mismatch",
+  );
+});
