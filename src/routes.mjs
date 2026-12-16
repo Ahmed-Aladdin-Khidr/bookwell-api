@@ -1,4 +1,6 @@
 const fixed = new Map([
+  ["/v1/me/ai/configuration", {kind:"aiConfiguration",methods:["POST"]}],
+  ["/v1/me/ai/turns", {kind:"aiTurns",methods:["POST"]}],
   [
     "/v1/me/push/configuration",
     { kind: "pushConfiguration", methods: ["GET"] },

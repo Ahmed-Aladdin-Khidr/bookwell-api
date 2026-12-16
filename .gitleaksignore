@@ -6,3 +6,7 @@ e58b726308d69bd10ee16e4305bf5f9f14dfc0e5:wrangler.json:gcp-api-key:17
 
 # Runtime-generated ephemeral RSA fixture: PEM envelope plus crypto.subtle output, no stored key.
 1776cdd700207c24ff9c3a2f5c2d1801f38dd234:test/support/push-runtime-worker.mjs:private-key:27
+
+# Synthetic disclosure ID and long hosted-session policy prose on a fixture line; no credential.
+# Exact immutable historical finding only, no path/rule exemption.
+fba5572b9a5ad2857952733f20d19386c296c891:tools/ai-session-fixture.mjs:generic-api-key:13
