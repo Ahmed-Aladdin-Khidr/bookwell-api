@@ -13,3 +13,19 @@ test('unpaid Gemini denied for unknown/EEA/CH/UK region; adult confirmation requ
 test('changed disclosure never dispatches',async()=>{const f=setup(),s=await f.router.select({taskId:'synthetic_task_07',region:'EG',adultConfirmed:true});await assert.rejects(f.router.generate(s.token,{messages,disclosureDigest:'0'.repeat(64)}));assert.equal(f.finished.length,0);});
 test('changed serving model and nontext Gemini output fail closed',async()=>{for(const data of [{modelVersion:'changed',candidates:[]},{modelVersion:'gemini-3.5-flash-lite',candidates:[{finishReason:'STOP',content:{parts:[{text:'{}',thought:true}]}}]}]){const f=setup([route('gemini')],async()=>new Response(JSON.stringify(data))),s=await f.router.select({taskId:'synthetic_task_08',region:'EG',adultConfirmed:true});await assert.rejects(f.router.generate(s.token,{messages,disclosureDigest:s.disclosureDigest}));}});
 test('provider disclosure skips exhausted primary without reserving or dispatching',async()=>{let reserved=0,sent=0;const router=createProviderRouter({routes:[route('gemini'),route()],secrets:{gemini:key,groq:key},now:()=>now,ledger:{available:async({provider})=>provider==='groq',reserve:async()=>{reserved++;return 'lease';},finish:async()=>{}},fetch:async()=>{sent++;throw Error('must not send');}});const shown=await router.preview({region:'EG',adultConfirmed:true});assert.equal(shown.disclosure.providerName,'Groq');assert.equal(reserved,0);assert.equal(sent,0);});
+
+// Opaque signatures accompany ordinary text in Gemini generateContent. They are
+// discarded, never rendered, persisted or passed into the reviewed tool plan.
+test('Gemini signed text uses only JSON text and dispatches once',async()=>{
+ let n=0;const data={modelVersion:'gemini-3.5-flash-lite',candidates:[{finishReason:'STOP',content:{parts:[{text:'{"tool":"clarify"}',thoughtSignature:'synthetic-opaque-signature'}]}}]};
+ const f=setup([route('gemini')],async()=>{n++;return new Response(JSON.stringify(data));});
+ const selected=await f.router.select({taskId:'synthetic_signed_text_01',region:'EG',adultConfirmed:true});
+ assert.deepEqual(await f.router.generate(selected.token,{messages,disclosureDigest:selected.disclosureDigest}),{plan:{tool:'clarify'},provider:'gemini',model:'gemini-3.5-flash-lite'});
+ assert.equal(n,1);assert.equal(f.finished[0].state,'finished');
+ await assert.rejects(f.router.generate(selected.token,{messages,disclosureDigest:selected.disclosureDigest}));assert.equal(n,1);
+});
+for(const part of [{text:'{}',thoughtSignature:7},{text:'{}',thought:true,thoughtSignature:'synthetic-opaque-signature'},{text:'{}',functionCall:{name:'untrusted'}}])test('Gemini malformed signature, reasoning or nontext part remains rejected '+JSON.stringify(part),async()=>{
+ let n=0;const f=setup([route('gemini')],async()=>{n++;return new Response(JSON.stringify({modelVersion:'gemini-3.5-flash-lite',candidates:[{finishReason:'STOP',content:{parts:[part]}}]}));});
+ const selected=await f.router.select({taskId:'synthetic_signed_text_02',region:'EG',adultConfirmed:true});
+ await assert.rejects(f.router.generate(selected.token,{messages,disclosureDigest:selected.disclosureDigest}));assert.equal(n,1);assert.equal(f.finished[0].state,'uncertain');
+});
