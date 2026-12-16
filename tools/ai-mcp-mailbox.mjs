@@ -1,6 +1,7 @@
 // Synthetic-only adapter over the SAME durable turn store and proposal reviewer.
 // No provider keys, network, domain effects or arbitrary filesystem tools.
 import fs from 'node:fs/promises';
+import {constants} from 'node:fs';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {d1AiTurns} from '../src/features/ai/d1-turns.mjs';
@@ -31,9 +32,14 @@ let context={actorKey:'synthetic_bookwell_owner',revision:policy.revision,regist
 import {sessionDisclosure as disclosure} from '../src/features/ai/session-disclosure.mjs';
 let hostFixture=null;
 if(policy.hostFixture===true){
- const file=path.join(root,'provider-request.json'),info=await fs.lstat(file);
- if(info.isSymbolicLink()||(info.mode&0o077)||info.size>26000)throw Error('protected_host_fixture_required');
- hostFixture=JSON.parse(await fs.readFile(file,'utf8'));
+ const handle=await fs.open(path.join(root,'provider-request.json'),constants.O_RDONLY|constants.O_NOFOLLOW);
+ try{
+  const info=await handle.stat();
+  if(!info.isFile()||(info.mode&0o077)||info.size>26000)throw Error('protected_host_fixture_required');
+  const raw=await handle.readFile('utf8');
+  if(Buffer.byteLength(raw)>26000)throw Error('protected_host_fixture_required');
+  hostFixture=JSON.parse(raw);
+ }finally{await handle.close();}
  if(hostFixture.dataClass!=='synthetic'||!Number.isSafeInteger(hostFixture.expiresAt)||Date.now()>=hostFixture.expiresAt||hostFixture.expiresAt-Date.now()>600000)throw Error('expired_host_fixture');
  context=hostFixture.context;
  if(hostFixture.envelope.contextDigest!==await aiDigest(context)||hostFixture.envelope.disclosureDigest!==await aiDigest(disclosure))throw Error('host_fixture_changed');
