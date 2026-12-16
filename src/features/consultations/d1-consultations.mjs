@@ -90,9 +90,7 @@ export function d1Consultations(
           .run();
       } catch (error) {
         if (
-          String(error?.message).includes(
-            "UNIQUE constraint failed: appointments.consulting_practitioner_id",
-          )
+          (/office_clinician_busy|UNIQUE constraint failed: appointments.consulting_practitioner_id/.test(String(error?.message)))
         )
           throw new ApiFailure("clinician_busy", 409);
         throw error;

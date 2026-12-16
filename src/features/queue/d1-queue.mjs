@@ -10,8 +10,8 @@ const slugPattern =
   /^clinic-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const livePatient =
   "NOT EXISTS (SELECT 1 FROM deleted_identities gone WHERE gone.identity_hash=q.patient_identity_hash)";
-const counts = `(SELECT COUNT(*) FROM appointments q WHERE q.clinic_id=c.id AND q.kind='clinic' AND q.status='checked_in' AND q.starts_at>=? AND q.starts_at<? AND ${livePatient}) AS waiting,
- (SELECT COUNT(*) FROM appointments q WHERE q.clinic_id=c.id AND q.kind='clinic' AND q.status='in_consultation' AND ${livePatient}) AS inConsultation`;
+const counts = `(SELECT COUNT(*) FROM clinic_queue_entries q WHERE q.clinic_id=c.id AND q.status='checked_in' AND q.checked_in_at IS NOT NULL AND q.starts_at>=? AND q.starts_at<?) AS waiting,
+ (SELECT COUNT(*) FROM clinic_queue_entries q WHERE q.clinic_id=c.id AND q.status='in_consultation') AS inConsultation,c.queue_policy AS queuePolicy`;
 export function projectClinicQueue(row, range, stamp) {
   const result = {
     clinicDay: range.day,
@@ -20,6 +20,7 @@ export function projectClinicQueue(row, range, stamp) {
     generatedAt: stamp,
     refreshAfterSeconds: 15,
   };
+  if (row.queuePolicy) result.policy = row.queuePolicy;
   if (!validateQueue(result))
     throw new ApiFailure("temporarily_unavailable", 503);
   return result;
@@ -70,8 +71,8 @@ export function d1Queue(database, { readUser, assertActive, now = Date.now }) {
       const row = await database
         .prepare(
           `SELECT a.status,CASE WHEN ${activePractitioner} THEN 1 ELSE 0 END AS practitionerAvailable,${counts},
-   CASE WHEN ?=1 AND a.kind='clinic' AND a.status='checked_in' AND a.checked_in_at IS NOT NULL AND ${activePractitioner} THEN 1+(SELECT COUNT(*) FROM appointments q JOIN appointment_slots qs ON qs.id=q.slot_id WHERE q.clinic_id=a.clinic_id AND qs.practitioner_id=s.practitioner_id AND q.kind='clinic' AND q.status='checked_in' AND q.checked_in_at IS NOT NULL AND q.starts_at>=? AND q.starts_at<? AND (q.checked_in_at<a.checked_in_at OR(q.checked_in_at=a.checked_in_at AND q.id<a.id)) AND ${livePatient}) ELSE NULL END AS position,
-   EXISTS(SELECT 1 FROM appointments q WHERE q.consulting_practitioner_id=s.practitioner_id AND q.status='in_consultation' AND ${livePatient}) AS clinicianInConsultation
+   CASE WHEN ?=1 AND a.kind='clinic' AND a.status='checked_in' AND a.checked_in_at IS NOT NULL AND ${activePractitioner} THEN 1+(SELECT COUNT(*) FROM clinic_queue_entries q WHERE q.clinic_id=a.clinic_id AND q.practitioner_id=s.practitioner_id AND q.status='checked_in' AND q.checked_in_at IS NOT NULL AND q.starts_at>=? AND q.starts_at<? AND (q.effective_rank<(CASE WHEN c.queue_policy='managed' THEN COALESCE(a.queue_rank,a.checked_in_at) ELSE a.checked_in_at END) OR(q.effective_rank=(CASE WHEN c.queue_policy='managed' THEN COALESCE(a.queue_rank,a.checked_in_at) ELSE a.checked_in_at END) AND(q.id<a.id OR(q.id=a.id AND q.source<'patient'))))) ELSE NULL END AS position,
+   EXISTS(SELECT 1 FROM clinic_queue_entries q WHERE q.consulting_practitioner_id=s.practitioner_id AND q.status='in_consultation') AS clinicianInConsultation
    FROM appointments a JOIN appointment_slots s ON s.id=a.slot_id JOIN clinics c ON c.id=a.clinic_id WHERE a.id=? AND a.patient_id=? AND a.starts_at=? AND json_extract(a.clinic_snapshot,'$.timezone')=? AND NOT EXISTS(SELECT 1 FROM deleted_identities WHERE identity_hash=?)`,
         )
         .bind(

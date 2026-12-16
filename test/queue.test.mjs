@@ -31,7 +31,7 @@ async function check(f, record) {
     who("reception"),
     record.clinic.clinicId,
     record.id,
-    { confirmPresent: true },
+    { confirmPresent: true, patientPhone: "+12025550100" },
   );
 }
 function interceptRead(f, prefix, action) {

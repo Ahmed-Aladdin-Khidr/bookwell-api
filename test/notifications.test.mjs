@@ -57,7 +57,7 @@ test("inbox pagination uses canonical private cursors and unread totals across t
     who("reception"),
     f.clinic.clinicId,
     f.appointment.id,
-    { confirmPresent: true },
+    { confirmPresent: true, patientPhone: "+12025550100" },
   );
   const first = await f.accounts.getMyNotifications(who("patient"), {
     limit: 1,

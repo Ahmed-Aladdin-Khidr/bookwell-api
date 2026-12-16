@@ -22,7 +22,7 @@ export const profile = {
 };
 export const rejects = (action, code) =>
   assert.rejects(action, (error) => error.code === code);
-export async function fixture(t, { videoNotifications = true } = {}) {
+export async function fixture(t, { videoNotifications = true, officeIntake = true } = {}) {
   const db = sqliteD1([
     "migrations/0001_product_events.sql",
     "migrations/0002_accounts.sql",
@@ -36,6 +36,7 @@ export async function fixture(t, { videoNotifications = true } = {}) {
     "migrations/0010_clinic_consultations.sql",
     "migrations/0011_notification_inbox.sql",
     "migrations/0012_video_consultations.sql",
+    ...(officeIntake ? ["migrations/0023_office_intake.sql", "migrations/0024_office_appointments.sql", "migrations/0025_clinic_queue_controls.sql"] : []),
     ...(videoNotifications ? ["migrations/0013_video_notifications.sql"] : []),
   ]);
   t.after(db.close);
@@ -85,6 +86,8 @@ export async function fixture(t, { videoNotifications = true } = {}) {
     });
   const input = (id, extra = {}) => ({
     slotId: id,
+    patientName: "Synthetic patient",
+    patientPhone: "+12025550100",
     confirmClinicAccess: true,
     requestId: "synthetic-booking-request-" + ++counter,
     ...extra,

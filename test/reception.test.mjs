@@ -87,9 +87,9 @@ test("private clinic schedule scopes contacts to reception, owners and the assig
   assert.equal(doctor.appointments.length, 1);
   assert.equal(doctor.appointments[0].appointment.id, f.appointment.id);
   assert.deepEqual(doctor.appointments[0].patient, {
-    name: "PRIVATE patient",
+    name: "Synthetic patient",
     email: "patient@example.invalid",
-    phone: "",
+    phone: "+12025550100",
   });
   assert.equal(
     (await f.accounts.getClinicAppointments(who("second"), cid, range(f)))
@@ -121,7 +121,7 @@ test("reception confirms physical presence independently and repeated check-in k
     await rejects(
       () =>
         f.accounts.confirmAppointmentCheckIn(who(uid), cid, id, {
-          confirmPresent: true,
+          confirmPresent: true, patientPhone: "+12025550100",
         }),
       "staff_required",
     );
@@ -129,14 +129,14 @@ test("reception confirms physical presence independently and repeated check-in k
     who("reception"),
     cid,
     id,
-    { confirmPresent: true },
+    { confirmPresent: true, patientPhone: "+12025550100" },
   );
   assert.equal(checked.appointment.status, "checked_in");
   assert.equal(checked.appointment.arrivalRequestedAt, null);
   assert.equal(checked.appointment.checkedInAt, f.now());
   f.setNow(f.now() + 1000);
   const repeat = await f.accounts.confirmAppointmentCheckIn(who(), cid, id, {
-    confirmPresent: true,
+    confirmPresent: true, patientPhone: "+12025550100",
   });
   assert.equal(repeat.appointment.checkedInAt, checked.appointment.checkedInAt);
   const patient = await f.accounts.getMyAppointment(who("patient"), id);
@@ -167,7 +167,7 @@ test("arrival/check-in reject other clinic-local days, video and unavailable pra
     await rejects(
       () =>
         f.accounts.confirmAppointmentCheckIn(who("reception"), cid, id, {
-          confirmPresent: true,
+          confirmPresent: true, patientPhone: "+12025550100",
         }),
       "check_in_unavailable",
     );
@@ -187,7 +187,7 @@ test("a patient cancellation racing reception cannot be overwritten or reclaim a
   await rejects(
     () =>
       f.accounts.confirmAppointmentCheckIn(who("reception"), cid, id, {
-        confirmPresent: true,
+        confirmPresent: true, patientPhone: "+12025550100",
       }),
     "check_in_conflict",
   );
@@ -211,7 +211,7 @@ test("reception offboarding is rechecked inside the check-in write", async (t) =
         who("reception"),
         cid,
         f.appointment.id,
-        { confirmPresent: true },
+        { confirmPresent: true, patientPhone: "+12025550100" },
       ),
     "staff_required",
   );
@@ -245,7 +245,7 @@ test("revoked patient identities cannot arrive or have their contact details ret
         who("reception"),
         cid,
         f.appointment.id,
-        { confirmPresent: true },
+        { confirmPresent: true, patientPhone: "+12025550100" },
       ),
     "appointment_not_found",
   );
@@ -324,7 +324,7 @@ test("private HTTP arrival/check-in routes retain auth, body, CORS and no-store 
   const checked = await call(
     `/clinics/${cid}/appointments/${id}/check-in`,
     "reception",
-    { confirmPresent: true },
+    { confirmPresent: true, patientPhone: "+12025550100" },
   );
   assert.equal(checked.status, 200);
   assert.equal((await checked.json()).appointment.status, "checked_in");
@@ -344,7 +344,7 @@ test("a clinic owner cannot confirm an appointment from another workspace", asyn
         who("otherOwner"),
         other.clinicId,
         f.appointment.id,
-        { confirmPresent: true },
+        { confirmPresent: true, patientPhone: "+12025550100" },
       ),
     "appointment_not_found",
   );
@@ -375,7 +375,7 @@ test("practitioner revocation during check-in cannot create a confirmed arrival"
         who("reception"),
         cid,
         f.appointment.id,
-        { confirmPresent: true },
+        { confirmPresent: true, patientPhone: "+12025550100" },
       ),
     "check_in_conflict",
   );
@@ -412,7 +412,7 @@ test("owner demotion after schedule query discards already-read private contact 
   let changed = false;
   f.database.prepare = (sql) => {
     const statement = prepare(sql);
-    if (!sql.includes("patient.name AS patient_name")) return statement;
+    if (!sql.includes("COALESCE(a.patient_contact_name,patient.name) AS patient_name")) return statement;
     return {
       bind: (...values) => {
         const bound = statement.bind(...values);

@@ -54,6 +54,11 @@ function paging(options) {
     throw new ApiFailure("invalid_pagination", 400);
   }
 }
+function sameBooking(row, input) {
+  return row.slot_id === input.slotId &&
+    row.patient_contact_name === input.patientName.trim() &&
+    row.patient_contact_phone === input.patientPhone;
+}
 export function d1Appointments(
   database,
   { readUser, assertActive, now = Date.now },
@@ -112,12 +117,12 @@ export function d1Appointments(
       const user = await actor(identity);
       const replay = await database
         .prepare(
-          "SELECT id,slot_id FROM appointments WHERE patient_id=? AND request_id=?",
+          "SELECT id,slot_id,patient_contact_name,patient_contact_phone FROM appointments WHERE patient_id=? AND request_id=?",
         )
         .bind(user.id, input.requestId)
         .first();
       if (replay) {
-        if (replay.slot_id !== input.slotId)
+        if (!sameBooking(replay, input))
           throw new ApiFailure("idempotency_conflict", 409);
         return owned(identity, replay.id);
       }
@@ -131,12 +136,12 @@ export function d1Appointments(
       if (!slot) {
         const concurrent = await database
           .prepare(
-            "SELECT id,slot_id FROM appointments WHERE patient_id=? AND request_id=?",
+            "SELECT id,slot_id,patient_contact_name,patient_contact_phone FROM appointments WHERE patient_id=? AND request_id=?",
           )
           .bind(user.id, input.requestId)
           .first();
         if (concurrent) {
-          if (concurrent.slot_id !== input.slotId)
+          if (!sameBooking(concurrent, input))
             throw new ApiFailure("idempotency_conflict", 409);
           return owned(identity, concurrent.id);
         }
@@ -180,7 +185,7 @@ export function d1Appointments(
         throw new ApiFailure("temporarily_unavailable", 503);
       await database
         .prepare(
-          `INSERT INTO appointments (id,slot_id,clinic_id,patient_id,patient_identity_hash,request_id,clinic_snapshot,practitioner_snapshot,starts_at,ends_at,kind,created_at) SELECT ?,s.id,s.clinic_id,?,?,?,?,json_object('publicName',s.public_name,'publicNameAr',s.public_name_ar),s.starts_at,s.ends_at,s.kind,? FROM appointment_slots s JOIN clinics c ON c.id=s.clinic_id JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE s.id=? AND s.status='open' AND c.directory_visible=1 AND c.platform_paused=0 AND s.starts_at>=? AND s.starts_at<=? AND ${activePractitioner} AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash=?) AND d.profile_json=? AND c.timezone=? AND c.slug=? AND s.public_name=? AND s.public_name_ar=? AND s.starts_at=? AND s.ends_at=? AND s.kind=? AND NOT EXISTS (SELECT 1 FROM appointments occupied WHERE occupied.slot_id=s.id AND occupied.status IN ${activeStates}) AND NOT EXISTS (SELECT 1 FROM appointments other WHERE other.patient_id=? AND other.status IN ${activeStates} AND other.starts_at<s.ends_at AND other.ends_at>s.starts_at) ON CONFLICT(patient_id,request_id) DO NOTHING`,
+          `INSERT INTO appointments (id,slot_id,clinic_id,patient_id,patient_identity_hash,request_id,clinic_snapshot,practitioner_snapshot,starts_at,ends_at,kind,created_at,patient_contact_name,patient_contact_phone) SELECT ?,s.id,s.clinic_id,?,?,?,?,json_object('publicName',s.public_name,'publicNameAr',s.public_name_ar),s.starts_at,s.ends_at,s.kind,?,?,? FROM appointment_slots s JOIN clinics c ON c.id=s.clinic_id JOIN clinic_directory_profiles d ON d.clinic_id=c.id WHERE s.id=? AND s.status='open' AND c.directory_visible=1 AND c.platform_paused=0 AND s.starts_at>=? AND s.starts_at<=? AND ${activePractitioner} AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash=?) AND d.profile_json=? AND c.timezone=? AND c.slug=? AND s.public_name=? AND s.public_name_ar=? AND s.starts_at=? AND s.ends_at=? AND s.kind=? AND NOT EXISTS (SELECT 1 FROM appointments occupied WHERE occupied.slot_id=s.id AND occupied.status IN ${activeStates}) AND NOT EXISTS (SELECT 1 FROM appointments other WHERE other.patient_id=? AND other.status IN ${activeStates} AND other.starts_at<s.ends_at AND other.ends_at>s.starts_at) ON CONFLICT(patient_id,request_id) DO NOTHING`,
         )
         .bind(
           id,
@@ -189,6 +194,8 @@ export function d1Appointments(
           input.requestId,
           JSON.stringify(clinic),
           stamp,
+          input.patientName.trim(),
+          input.patientPhone,
           input.slotId,
           stamp,
           stamp + 90 * 86400000,
@@ -207,12 +214,12 @@ export function d1Appointments(
       await assertActive(identity);
       const record = await database
         .prepare(
-          "SELECT id,slot_id FROM appointments WHERE patient_id=? AND request_id=?",
+          "SELECT id,slot_id,patient_contact_name,patient_contact_phone FROM appointments WHERE patient_id=? AND request_id=?",
         )
         .bind(user.id, input.requestId)
         .first();
       if (!record) throw new ApiFailure("slot_conflict", 409);
-      if (record.slot_id !== input.slotId)
+      if (!sameBooking(record, input))
         throw new ApiFailure("idempotency_conflict", 409);
       return owned(identity, record.id);
     },

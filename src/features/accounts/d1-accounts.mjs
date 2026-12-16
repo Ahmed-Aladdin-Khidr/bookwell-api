@@ -1,3 +1,5 @@
+import { d1QueueControls } from "../queue/d1-queue-controls.mjs";
+import { d1Office } from "../office/d1-office.mjs";
 import { d1PushInstallations } from "../push/d1-installations.mjs";
 import { d1CalendlyConnections } from "../calendly/d1-connections.mjs";
 import { d1CalendlyCallback } from "../calendly/d1-oauth-callback.mjs";
@@ -104,6 +106,8 @@ export function d1Accounts(
     ...d1Queue(database, { readUser, assertActive, now }),
     ...d1StaffQueue(database, { readUser, assertActive, now }),
     ...d1Consultations(database, { readUser, assertActive, now }),
+    ...d1QueueControls(database,{readUser,assertActive,now}),
+    ...d1Office(database, {readUser,assertActive,now}),
     ...d1Reception(database, { readUser, assertActive, appointments, now }),
     ...staff,
     ...appointments,

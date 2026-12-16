@@ -143,7 +143,7 @@ test("Node HTTP adapter executes live queue and clinician transitions with isola
     who("reception"),
     f.clinic.clinicId,
     f.appointment.id,
-    { confirmPresent: true },
+    { confirmPresent: true, patientPhone: "+12025550100" },
   );
   const publicResponse = await fetch(
     base + "/directory/" + f.clinic.slug + "/queue",

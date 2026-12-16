@@ -24,7 +24,7 @@ const check = (f) =>
     who("reception"),
     f.clinic.clinicId,
     f.appointment.id,
-    { confirmPresent: true },
+    { confirmPresent: true, patientPhone: "+12025550100" },
   );
 const start = (f) =>
   f.accounts.startClinicConsultation(
@@ -173,7 +173,7 @@ test("racing starts across clinics have one winner and completing it releases th
     who(),
     other.clinicId,
     appointment.id,
-    { confirmPresent: true },
+    { confirmPresent: true, patientPhone: "+12025550100" },
   );
   const second = () =>
     f.accounts.startClinicConsultation(
@@ -226,7 +226,7 @@ test("database constraint also rejects a second direct active consultation for t
     who("reception"),
     f.clinic.clinicId,
     b.id,
-    { confirmPresent: true },
+    { confirmPresent: true, patientPhone: "+12025550100" },
   );
   assert.throws(
     () =>
