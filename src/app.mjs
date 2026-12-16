@@ -24,6 +24,7 @@ function createHandler({
   eventStore,
   eventLimiter,
   accountLimiter,
+  ai,
 } = {}) {
   return async function handle(request) {
     const requestId = crypto.randomUUID();
@@ -255,6 +256,20 @@ function createHandler({
       }
     }
     try {
+      if(route.kind==='aiConfiguration'||route.kind==='aiTurns'){
+       if(request.method!=='POST')return error('method_not_allowed',405);
+       if(url.search)return error('invalid_ai_request',400);
+       if(!ai)return error('service_not_ready',503);
+       const host=typeof ai==='function'?ai(identity):ai;
+       if(!host)return error('service_not_ready',503);
+       const body=await readJson(request,{limit:8192});
+       const region=request.cf?.country;
+       if(route.kind==='aiConfiguration'){
+        if(!body||Object.keys(body).some(k=>k!=='adultConfirmed')||body.adultConfirmed!==true)return error('ai_adult_confirmation_required',403);
+        return reply(await host.configuration(identity,{region,adultConfirmed:true}));
+       }
+       return reply(await host.submit(identity,request,body,{region}));
+      }
       if (route.kind.startsWith("push")) {
         if (url.search) return error("invalid_request", 400);
         const method =
@@ -630,7 +645,7 @@ function createHandler({
       return error("not_found", 404);
     } catch (failure) {
       return failure instanceof ApiFailure
-        ? error(failure.code, failure.status, failure.status === 503 ? {"x-bookwell-service-stage":"account"} : {})
+        ? error(failure.code, failure.status, failure.status === 503 ? {"x-bookwell-service-stage":"account"} : failure.status===429&&Number.isSafeInteger(failure.retryAfterSeconds)?{"retry-after":String(failure.retryAfterSeconds)}:{})
         : error("temporarily_unavailable", 503, {"x-bookwell-service-stage":"account"});
     }
   };

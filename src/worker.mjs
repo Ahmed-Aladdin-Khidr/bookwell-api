@@ -1,3 +1,6 @@
+import {sharedBudgetHttp} from './features/ai/shared-budget-http.mjs';
+import {runtimeAi} from './features/ai/runtime.mjs';
+import {d1ProviderBudget} from './features/ai/provider-budget.mjs';
 import { pushOptions } from "./features/push/config.mjs";
 import { dispatchPush } from "./features/push/d1-delivery.mjs";
 import { calendlyOptions } from "./features/calendly/config.mjs";
@@ -20,11 +23,16 @@ import { d1EventStore } from "./events.mjs";
 // Bind only a dedicated Bookwell D1 database after migration/acceptance.
 export default {
   fetch: async (request, env, ctx) => {
+    if(new URL(request.url).pathname==='/v1/internal/ai/budget')return sharedBudgetHttp(request,env);
     const push = pushOptions(env);
+    const directory=env?.DB?publicDirectory(env.DB):undefined;
+    const availability=env?.DB?publicAvailability(env.DB):undefined;
+    const accounts=env?.ACCOUNT_API_ENABLED==='true'&&env?.DB&&accountBindingsReady(env)?d1Accounts(env.DB,{invitationKey:env.INVITATION_LINK_KEY,calendly:calendlyOptions(env),push}):undefined;
     const response = await createApp({
+      ai: accounts?runtimeAi(env,{accounts,directory,availability,request}):undefined,
       queue: env?.DB ? publicQueue(env.DB) : undefined,
-      directory: env?.DB ? publicDirectory(env.DB) : undefined,
-      availability: env?.DB ? publicAvailability(env.DB) : undefined,
+      directory,
+      availability,
       verifyIdentity: createLiveFirebaseVerifier({
         apiKey: env?.FIREBASE_WEB_API_KEY,
       }),
@@ -39,16 +47,7 @@ export default {
               auditKey: env.PLATFORM_AUDIT_HMAC_KEY,
             })
           : undefined,
-      accounts:
-        env?.ACCOUNT_API_ENABLED === "true" &&
-        env?.DB &&
-        accountBindingsReady(env)
-          ? d1Accounts(env.DB, {
-              invitationKey: env.INVITATION_LINK_KEY,
-              calendly: calendlyOptions(env),
-              push,
-            })
-          : undefined,
+      accounts,
       accountLimiter: cloudflareAccountLimiter(env),
       eventStore:
         env?.DB && env?.EVENT_RATE_LIMITER ? d1EventStore(env.DB) : undefined,
@@ -79,7 +78,14 @@ export default {
           await d1Accounts(env.DB, {
             calendly: integration,
           }).maintainCalendlyConnections();
-      } else await d1EventStore(env.DB).prune();
+      } else {
+        await d1EventStore(env.DB).prune();
+        if(env.AI_ENABLED==='true'){
+          await env.DB.prepare('DELETE FROM ai_turns WHERE expires_at<=?').bind(Date.now()).run();
+          await env.DB.prepare('DELETE FROM ai_usage_reservations WHERE created_at<?').bind(Date.now()-30*86400000).run();
+          await d1ProviderBudget(env.DB).prune();
+        }
+      }
     }
   },
 };

@@ -1,6 +1,6 @@
 import { resolveRoute } from "./routes.mjs";
 // Browser origins are exact, reviewed URLs. Native clients send no Origin.
-const permittedHeaders = new Set(["authorization", "content-type"]);
+const permittedHeaders = new Set(["authorization", "content-type", "x-firebase-appcheck"]);
 export function withCors(
   handle,
   allowedOrigins = [
