@@ -23,7 +23,7 @@ const mode = process.argv[2];
 if (mode === "export") {
   await fs.mkdir(root, { mode: 0o700 });
   const context = {
-    actorKey: "synthetic_patient_01",
+    actorKey: "synthetic_patient_01", // gitleaks:allow -- public synthetic actor reference, not a credential.
     revision: 1,
     allowedTools: ["clarify", "find_clinics", "find_slots"],
     choices: [{ kind: "clinic", ref: "clinic_ref_01" }],
