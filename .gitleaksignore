@@ -10,3 +10,5 @@ e58b726308d69bd10ee16e4305bf5f9f14dfc0e5:wrangler.json:gcp-api-key:17
 # Synthetic disclosure ID and long hosted-session policy prose on a fixture line; no credential.
 # Exact immutable historical finding only, no path/rule exemption.
 fba5572b9a5ad2857952733f20d19386c296c891:tools/ai-session-fixture.mjs:generic-api-key:13
+# Same reviewed non-secret fixture prose in the immutable squash merge; source now multiline.
+b6e686fd551958cabff24cdb8f1c854177985f44:tools/ai-session-fixture.mjs:generic-api-key:13
