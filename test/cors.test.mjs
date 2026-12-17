@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "../src/app.mjs";
+import { withCors } from "../src/cors.mjs";
 const origin = "https://booking.aladdinpop.com";
 const send = (path, headers = {}, method = "GET") =>
   createApp()(
@@ -87,4 +88,20 @@ test(`React origin ${origin} has exact private/preflight access without cookies 
   const publicRead = await send("health", { origin });
   assert.equal(publicRead.status, 200);
   assert.equal(publicRead.headers.get("access-control-allow-origin"), origin);
+});
+
+test("preflight allows the App Check header the web assistant sends", async () => {
+  const handle = withCors(async () => new Response("ok"));
+  const response = await handle(
+    new Request("https://api.example.invalid/v1/me/ai/turns", {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://app.bookwell.aladdinpop.com",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "authorization,content-type,x-firebase-appcheck",
+      },
+    }),
+  );
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get("access-control-allow-headers"), /X-Firebase-AppCheck/);
 });

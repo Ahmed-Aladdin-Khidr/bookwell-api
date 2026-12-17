@@ -62,7 +62,8 @@ export function withCors(
           ...(valid
             ? {
                 "access-control-allow-methods": requested,
-                "access-control-allow-headers": "Authorization, Content-Type",
+                "access-control-allow-headers":
+              "Authorization, Content-Type, X-Firebase-AppCheck",
                 "access-control-max-age": "600",
               }
             : {}),
