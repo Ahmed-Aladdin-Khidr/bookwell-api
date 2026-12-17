@@ -1,3 +1,4 @@
+import {normalizePublishedPhones} from "./public-phones.mjs";
 import validateUpdate from "@aladdin/bookwell-contract/validators/directory-update";
 import validatePage from "@aladdin/bookwell-contract/validators/directory-page";
 import validatePublic from "@aladdin/bookwell-contract/validators/public-clinic";
@@ -25,7 +26,7 @@ function filter(value, max) {
   return value.trim();
 }
 function profileFrom(row) {
-  return JSON.parse(row.profile_json);
+  return normalizePublishedPhones(JSON.parse(row.profile_json));
 }
 function checkedPublic(row) {
   const result = {
@@ -139,9 +140,9 @@ export function directorySettings(database, { readUser, assertActive }) {
         ...body,
         ...(body.profile
           ? {
-              profile: Object.fromEntries(
-                Object.entries(body.profile).map(([k, v]) => [k, v.trim()]),
-              ),
+              profile: normalizePublishedPhones(Object.fromEntries(
+                Object.entries(body.profile).map(([k, v]) => [k, Array.isArray(v)?v.map(phone=>phone.trim()):v.trim()]),
+              )),
             }
           : {}),
       };
@@ -152,12 +153,13 @@ export function directorySettings(database, { readUser, assertActive }) {
         writes.push(
           database
             .prepare(
-              `INSERT INTO clinic_directory_profiles (clinic_id,profile_json) SELECT ?,? WHERE ${ownerGuard} ON CONFLICT(clinic_id) DO UPDATE SET profile_json=excluded.profile_json WHERE ${ownerGuard}`,
+              `INSERT INTO clinic_directory_profiles (clinic_id,profile_json) SELECT ?,? WHERE ${ownerGuard} ON CONFLICT(clinic_id) DO UPDATE SET profile_json=CASE WHEN ?=1 THEN json_patch(excluded.profile_json,json_object('additionalPublicPhones',json_extract(clinic_directory_profiles.profile_json,'$.additionalPublicPhones'))) ELSE excluded.profile_json END WHERE ${ownerGuard}`,
             )
             .bind(
               clinicId,
               JSON.stringify(input.profile),
               ...bindings,
+              Object.hasOwn(body.profile, "additionalPublicPhones") ? 0 : 1,
               ...bindings,
             ),
         );

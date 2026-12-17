@@ -1,3 +1,4 @@
+import {normalizePublishedPhones} from "../directory/public-phones.mjs";
 import validateAppointment from "@aladdin/bookwell-contract/validators/patient-appointment";
 import {
   activePractitioner,
@@ -149,7 +150,7 @@ export function d1Appointments(
       }
       let profile;
       try {
-        profile = JSON.parse(slot.profile_json);
+        profile = normalizePublishedPhones(JSON.parse(slot.profile_json));
       } catch {
         throw new ApiFailure("temporarily_unavailable", 503);
       }
@@ -161,6 +162,7 @@ export function d1Appointments(
         location: profile.location,
         locationAr: profile.locationAr,
         publicPhone: profile.publicPhone,
+        ...(profile.additionalPublicPhones?{additionalPublicPhones:profile.additionalPublicPhones}:{}),
         publicEmail: profile.publicEmail,
         timezone: slot.timezone,
       };
