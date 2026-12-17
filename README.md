@@ -2,6 +2,13 @@
 
 Independent JavaScript backend with a standard Request/Response core, Node.js development adapter and Cloudflare Workers production entry point. Dedicated D1 holds clinic records behind verified Firebase identity, tenant/role authorization and atomic database operations.
 
+## AI-assisted booking
+Bookwell adds an AI Assistant to the patient booking journey on web and native mobile. Ask for help, review an editable suggestion, then choose Accept or Reject before the normal booking confirmation. Provider/model and privacy details appear before sending. CTAs follow the UI language; required booking name and phone remain outside AI prompts and analytics.
+
+Clinic owners invite their team with expiring, revocable email-bound invitations. Authorized office assistants can find bookings by phone, confirm ahead or at arrival, enter manual appointments/walk-ins and manage the clinic queue. Patients reserve their selected time immediately. Published clinic links and owner-selected contact numbers help campaign visitors reach the right clinic.
+
+**What’s next?** Staff booking for patients through the AI Assistant. That AI workflow is planned for release two; manual staff booking is available in release one.
+
 ## Try Bookwell
 
 [Website](https://bookwell.aladdinpop.com/) · [Web app / PWA](https://app.bookwell.aladdinpop.com/app/) · [Android downloads](https://bookwell.aladdinpop.com/downloads/) · [Arabic](https://bookwell.aladdinpop.com/ar/) · [Portfolio case study](https://aladdinpop.com/projects/bookwell-clinic-platform/)
@@ -50,6 +57,6 @@ The production account, platform-admin and supported push routes are enabled fol
 
 The optional AI host returns typed, editable proposals; it cannot create bookings or read patient records. Patient booking and authorized clinic schedule handoffs use existing application flows after Accept. Reject has no domain effect. Source answers are rendered from approved public evidence rather than model-authored text. EN/AR reply detection is separate from the UI language.
 
-AI is disabled unless `AI_ENABLED` and `AI_SHARED_BUDGET_READY` are both `true`. Until final UI acceptance, leave `AI_PUBLIC_ENABLED` unset and restrict `AI_TEST_UIDS` to reviewed synthetic accounts. Configure verified `AI_ROUTES`, encrypted `AI_GEMINI_KEY`/`AI_GROQ_KEY`, `AI_FIREBASE_PROJECT_NUMBER`, and JSON `AI_APP_IDS`; official App Check is required for every inference. Account limits survive VPN/session changes. Shared provider reservations retain the existing 40-task/80-attempt Cairo daily caps across outreach and Bookwell; activate only after importing existing usage and installing the protected outreach guard. The internal budget endpoint uses a separate encrypted `AI_SHARED_BUDGET_KEY` and accepts no browser origin.
+AI is disabled unless `AI_ENABLED` and `AI_SHARED_BUDGET_READY` are both `true`. The public release enables `AI_PUBLIC_ENABLED` after scoped acceptance. Local and staged environments should leave it unset and restrict `AI_TEST_UIDS` to reviewed synthetic accounts. Configure verified `AI_ROUTES`, encrypted `AI_GEMINI_KEY`/`AI_GROQ_KEY`, `AI_FIREBASE_PROJECT_NUMBER`, and JSON `AI_APP_IDS`; official App Check is required for every inference. Account limits survive VPN/session changes. Shared provider reservations retain the existing 40-task/80-attempt Cairo daily caps across outreach and Bookwell; activate only after importing existing usage and installing the protected outreach guard. The internal budget endpoint uses a separate encrypted `AI_SHARED_BUDGET_KEY` and accepts no browser origin.
 
 Provider selection happens before dispatch and must match the privacy disclosure accepted by the user. Exhausted routes are skipped before showing that disclosure. A dispatched request is never automatically retried or switched to another provider. Provider failure or stale context leaves the proposal held for explicit recovery. No raw message, account identity, patient record or private clinic schedule is sent to a hosted provider. See `src/features/ai/` and focused `test/ai-*` coverage; development session-provider tools require an explicitly protected fixture directory.
