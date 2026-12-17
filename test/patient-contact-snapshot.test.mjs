@@ -228,3 +228,49 @@ test("office may capture missing legacy contact at arrival without changing a gl
     "contact_mismatch",
   );
 });
+for (const oldPhone of ["+1 (202) 555-0100", "01012345678"])
+  test(
+    "clinic arrival captures canonical contact from legacy " + oldPhone,
+    async (t) => {
+      const f = await fixture(t),
+        slot = await f.slot(),
+        record = await f.accounts.bookAppointment(
+          who("patient"),
+          f.input(slot.id),
+        );
+      f.sqlite
+        .prepare(
+          "UPDATE appointments SET patient_contact_name=NULL,patient_contact_phone=NULL WHERE id=?",
+        )
+        .run(record.id);
+      f.sqlite
+        .prepare("UPDATE accounts SET phone=? WHERE id=?")
+        .run(oldPhone, f.users.patient.id);
+      if (oldPhone.startsWith("+"))
+        await rejects(
+          () =>
+            f.accounts.confirmAppointmentCheckIn(
+              who("reception"),
+              f.clinic.clinicId,
+              record.id,
+              { confirmPresent: true, patientPhone: "+12025550999" },
+            ),
+          "contact_mismatch",
+        );
+      const phone = oldPhone.startsWith("+") ? "+12025550100" : "+201012345678";
+      const arrived = await f.accounts.confirmAppointmentCheckIn(
+        who("reception"),
+        f.clinic.clinicId,
+        record.id,
+        { confirmPresent: true, patientPhone: phone },
+      );
+      assert.equal(arrived.patient.phone, phone);
+      assert.equal(arrived.appointment.status, "checked_in");
+      assert.equal(
+        f.sqlite
+          .prepare("SELECT phone FROM accounts WHERE id=?")
+          .get(f.users.patient.id).phone,
+        oldPhone,
+      );
+    },
+  );

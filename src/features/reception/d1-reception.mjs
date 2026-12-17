@@ -1,3 +1,4 @@
+import { legacyPhone } from "./legacy-contact.mjs";
 import validateConfirmation from "@aladdin/bookwell-contract/validators/booking-confirmation";
 import validateRejection from "@aladdin/bookwell-contract/validators/clinic-booking-rejection";
 import { createStaffAccess, staffScope } from "./staff-access.mjs";
@@ -226,10 +227,10 @@ export function d1Reception(
         throw new ApiFailure("invalid_check_in", 400);
       const { actor, record } = await staffOwned(identity, clinicId, id, true),
         appointment = record.appointment;
-      const missingPhone =
-        record.patient.phone.trim() === "" &&
-        appointment.status === "scheduled";
-      if (!missingPhone && record.patient.phone !== input.patientPhone)
+      const existingPhone = legacyPhone(record.patient.phone);
+      const captureLegacyPhone =
+        existingPhone === null && appointment.status === "scheduled";
+      if (!captureLegacyPhone && existingPhone !== input.patientPhone)
         throw new ApiFailure("contact_mismatch", 409);
       const contactName = (
         record.patient.name.trim() ||
@@ -260,7 +261,7 @@ export function d1Reception(
         throw new ApiFailure("check_in_unavailable", 409);
       await database
         .prepare(
-          `UPDATE appointments AS a SET status='checked_in',checked_in_at=COALESCE(checked_in_at,?),booking_confirmed_at=COALESCE(booking_confirmed_at,?),booking_confirmed_by=COALESCE(booking_confirmed_by,?),patient_contact_name=COALESCE(patient_contact_name,?),patient_contact_phone=COALESCE(patient_contact_phone,?) WHERE a.id=? AND a.clinic_id=? AND a.status='scheduled' AND a.kind='clinic' AND (COALESCE(a.patient_contact_phone,(SELECT phone FROM accounts WHERE id=a.patient_id))=? OR(a.patient_contact_phone IS NULL AND (SELECT phone FROM accounts WHERE id=a.patient_id)='')) AND a.starts_at=? AND json_extract(a.clinic_snapshot,'$.timezone')=? AND ${receptionistScope} AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash=a.patient_identity_hash) AND EXISTS (SELECT 1 FROM appointment_slots s WHERE s.id=a.slot_id AND ${activePractitioner})`,
+          `UPDATE appointments AS a SET status='checked_in',checked_in_at=COALESCE(checked_in_at,?),booking_confirmed_at=COALESCE(booking_confirmed_at,?),booking_confirmed_by=COALESCE(booking_confirmed_by,?),patient_contact_name=COALESCE(patient_contact_name,?),patient_contact_phone=COALESCE(patient_contact_phone,?) WHERE a.id=? AND a.clinic_id=? AND a.status='scheduled' AND a.kind='clinic' AND (a.patient_contact_phone=? OR(a.patient_contact_phone IS NULL AND (SELECT phone FROM accounts WHERE id=a.patient_id)=?)) AND a.starts_at=? AND json_extract(a.clinic_snapshot,'$.timezone')=? AND ${receptionistScope} AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash=a.patient_identity_hash) AND EXISTS (SELECT 1 FROM appointment_slots s WHERE s.id=a.slot_id AND ${activePractitioner})`,
         )
         .bind(
           stamp,
@@ -271,6 +272,7 @@ export function d1Reception(
           id,
           clinicId,
           input.patientPhone,
+          record.patient.phone,
           appointment.startsAt,
           appointment.clinic.timezone,
           actor.id,
