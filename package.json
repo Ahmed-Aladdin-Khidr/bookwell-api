@@ -16,7 +16,7 @@
     "db:verify:local": "node tools/check-d1-migrations.mjs"
   },
   "dependencies": {
-    "@aladdin/bookwell-contract": "github:Ahmed-Aladdin-Khidr/bookwell-sdk#5c901bd6a3d1d3220500cf4baf574198f3b64b8b",
+    "@aladdin/bookwell-contract": "git+https://github.com/Ahmed-Aladdin-Khidr/bookwell-sdk.git#4278cf6bede10a6fb95750ad766119e68683de42",
     "@js-temporal/polyfill": "0.5.1",
     "jose": "6.3.1",
     "web-push": "4.0.0"

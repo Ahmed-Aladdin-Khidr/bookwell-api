@@ -527,6 +527,27 @@ function createHandler({
             await readJson(request),
           ),
         );
+      if(route.kind==='bookingPhoneLookup'){
+        if(url.search)return error('invalid_request',400);
+        return reply(await accounts.lookupClinicBookingsByPhone(identity,route.clinicId,await readJson(request)));
+      }
+      if(route.kind==='queueControl'){
+        if(url.search)return error('invalid_request',400);
+        const method=route.action==='next'?'moveClinicQueueNext':request.method==='GET'?'getClinicQueueSettings':'updateClinicQueueSettings';
+        return reply(await accounts[method](identity,route.clinicId,...(request.method==='GET'?[]:[await readJson(request)])));
+      }
+      if(route.kind==='officeAppointments'){
+        if(url.search && (request.method!=='GET'||route.appointmentId))return error('invalid_request',400);
+        if(!route.appointmentId)return reply(request.method==='GET'
+          ?await accounts.listOfficeAppointments(identity,route.clinicId,Object.fromEntries(url.searchParams))
+          :await accounts.createOfficeAppointment(identity,route.clinicId,await readJson(request)));
+        if(!route.action)return reply(await accounts.getOfficeAppointment(identity,route.clinicId,route.appointmentId));
+        const method={confirmation:'confirmOfficeAppointmentBooking',arrival:'confirmOfficeAppointmentArrival',rejection:'rejectOfficeAppointment','consultation/start':'startOfficeConsultation','consultation/complete':'completeOfficeConsultation'}[route.action];
+        return reply(await accounts[method](identity,route.clinicId,route.appointmentId,await readJson(request)));
+      }
+      if(route.kind==='bookingDecision' && url.search)return error('invalid_request',400);
+      if (route.kind === "bookingDecision")
+        return reply(await accounts[route.decision === "confirmation" ? "confirmClinicAppointmentBooking" : "rejectClinicAppointmentBooking"](identity,route.clinicId,route.appointmentId,await readJson(request)));
       if (route.kind === "checkIn")
         return reply(
           await accounts.confirmAppointmentCheckIn(

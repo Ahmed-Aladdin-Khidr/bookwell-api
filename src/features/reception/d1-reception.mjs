@@ -1,3 +1,6 @@
+import { legacyPhone } from "./legacy-contact.mjs";
+import validateConfirmation from "@aladdin/bookwell-contract/validators/booking-confirmation";
+import validateRejection from "@aladdin/bookwell-contract/validators/clinic-booking-rejection";
 import { createStaffAccess, staffScope } from "./staff-access.mjs";
 import validateArrival from "@aladdin/bookwell-contract/validators/arrival-request";
 import validateCheckIn from "@aladdin/bookwell-contract/validators/check-in-confirmation";
@@ -31,7 +34,7 @@ function positive(value) {
     throw new ApiFailure("invalid_pagination", 400);
   return n;
 }
-function paging(options) {
+export function staffAppointmentPaging(options) {
   if (
     Object.keys(options).some(
       (key) => !["from", "until", "after", "limit"].includes(key),
@@ -94,6 +97,59 @@ export function d1Reception(
     return { actor, record: staffProjection(row, actor) };
   }
   return {
+    async confirmClinicAppointmentBooking(identity, clinicId, id, input) {
+      if (!validateConfirmation(input))
+        throw new ApiFailure("invalid_confirmation", 400);
+      const { actor, record } = await staffOwned(identity, clinicId, id, true);
+      if (
+        record.appointment.bookingConfirmedAt != null &&
+        !["cancelled", "no_show"].includes(record.appointment.status)
+      )
+        return record;
+      if (
+        record.appointment.status !== "scheduled" ||
+        !record.appointment.practitionerAvailable
+      )
+        throw new ApiFailure("booking_conflict", 409);
+      await database
+        .prepare(
+          `UPDATE appointments AS a SET booking_confirmed_at=COALESCE(booking_confirmed_at,?),booking_confirmed_by=COALESCE(booking_confirmed_by,?) WHERE a.id=? AND a.clinic_id=? AND a.status='scheduled' AND ${receptionistScope} AND NOT EXISTS(SELECT 1 FROM deleted_identities WHERE identity_hash=a.patient_identity_hash) AND EXISTS(SELECT 1 FROM appointment_slots s WHERE s.id=a.slot_id AND ${activePractitioner})`,
+        )
+        .bind(now(), actor.id, id, clinicId, actor.id, actor.hash)
+        .run();
+      const updated = (await staffOwned(identity, clinicId, id, true)).record;
+      if (
+        updated.appointment.bookingConfirmedAt == null ||
+        ["cancelled", "no_show"].includes(updated.appointment.status)
+      )
+        throw new ApiFailure("booking_conflict", 409);
+      return updated;
+    },
+    async rejectClinicAppointmentBooking(identity, clinicId, id, input) {
+      if (!validateRejection(input))
+        throw new ApiFailure("invalid_rejection", 400);
+      const { actor, record } = await staffOwned(identity, clinicId, id, true);
+      if (
+        record.appointment.status === "cancelled" &&
+        record.appointment.cancellation?.reason === "clinic_rejected"
+      )
+        return record;
+      if (
+        record.appointment.status !== "scheduled" ||
+        record.appointment.checkedInAt != null
+      )
+        throw new ApiFailure("booking_conflict", 409);
+      await database
+        .prepare(
+          `UPDATE appointments AS a SET status='cancelled',cancelled_at=?,cancellation_reason='clinic_rejected',phone_follow_up_required=1 WHERE a.id=? AND a.clinic_id=? AND a.status='scheduled' AND a.checked_in_at IS NULL AND ${receptionistScope} AND NOT EXISTS(SELECT 1 FROM deleted_identities WHERE identity_hash=a.patient_identity_hash)`,
+        )
+        .bind(now(), id, clinicId, actor.id, actor.hash)
+        .run();
+      const updated = (await staffOwned(identity, clinicId, id, true)).record;
+      if (updated.appointment.cancellation?.reason !== "clinic_rejected")
+        throw new ApiFailure("booking_conflict", 409);
+      return updated;
+    },
     async getClinicAppointment(identity, clinicId, id) {
       const { actor } = await staffOwned(identity, clinicId, id);
       const current = await database
@@ -135,7 +191,7 @@ export function d1Reception(
     },
     async getClinicAppointments(identity, clinicId, options = {}) {
       const actor = await staffActor(identity, clinicId),
-        p = paging(options);
+        p = staffAppointmentPaging(options);
       const { results } = await database
         .prepare(
           `SELECT ${staffColumns} ${staffJoin} WHERE a.clinic_id=? AND a.starts_at>=? AND a.starts_at<? AND (a.starts_at>? OR (a.starts_at=? AND a.id>?)) AND ${staffScope} AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash=a.patient_identity_hash) ORDER BY a.starts_at,a.id LIMIT ?`,
@@ -171,6 +227,18 @@ export function d1Reception(
         throw new ApiFailure("invalid_check_in", 400);
       const { actor, record } = await staffOwned(identity, clinicId, id, true),
         appointment = record.appointment;
+      const existingPhone = legacyPhone(record.patient.phone);
+      const captureLegacyPhone =
+        existingPhone === null && appointment.status === "scheduled";
+      if (!captureLegacyPhone && existingPhone !== input.patientPhone)
+        throw new ApiFailure("contact_mismatch", 409);
+      const contactName = (
+        record.patient.name.trim() ||
+        input.patientName ||
+        ""
+      ).trim();
+      if (!contactName || [...contactName].length > 100)
+        throw new ApiFailure("invalid_check_in", 400);
       if (appointment.kind !== "clinic")
         throw new ApiFailure("check_in_unavailable", 409);
       if (
@@ -193,12 +261,18 @@ export function d1Reception(
         throw new ApiFailure("check_in_unavailable", 409);
       await database
         .prepare(
-          `UPDATE appointments AS a SET status='checked_in',checked_in_at=COALESCE(checked_in_at,?) WHERE a.id=? AND a.clinic_id=? AND a.status='scheduled' AND a.kind='clinic' AND a.starts_at=? AND json_extract(a.clinic_snapshot,'$.timezone')=? AND ${receptionistScope} AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash=a.patient_identity_hash) AND EXISTS (SELECT 1 FROM appointment_slots s WHERE s.id=a.slot_id AND ${activePractitioner})`,
+          `UPDATE appointments AS a SET status='checked_in',checked_in_at=COALESCE(checked_in_at,?),booking_confirmed_at=COALESCE(booking_confirmed_at,?),booking_confirmed_by=COALESCE(booking_confirmed_by,?),patient_contact_name=COALESCE(patient_contact_name,?),patient_contact_phone=COALESCE(patient_contact_phone,?) WHERE a.id=? AND a.clinic_id=? AND a.status='scheduled' AND a.kind='clinic' AND (a.patient_contact_phone=? OR(a.patient_contact_phone IS NULL AND (SELECT phone FROM accounts WHERE id=a.patient_id)=?)) AND a.starts_at=? AND json_extract(a.clinic_snapshot,'$.timezone')=? AND ${receptionistScope} AND NOT EXISTS (SELECT 1 FROM deleted_identities WHERE identity_hash=a.patient_identity_hash) AND EXISTS (SELECT 1 FROM appointment_slots s WHERE s.id=a.slot_id AND ${activePractitioner})`,
         )
         .bind(
           stamp,
+          stamp,
+          actor.id,
+          contactName,
+          input.patientPhone,
           id,
           clinicId,
+          input.patientPhone,
+          record.patient.phone,
           appointment.startsAt,
           appointment.clinic.timezone,
           actor.id,

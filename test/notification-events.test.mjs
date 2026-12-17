@@ -44,7 +44,7 @@ test("booking and every physical transition atomically creates one typed event w
     who("reception"),
     f.clinic.clinicId,
     a.id,
-    { confirmPresent: true },
+    { confirmPresent: true, patientPhone: "+12025550100" },
   );
   await f.accounts.startClinicConsultation(
     who("doc"),

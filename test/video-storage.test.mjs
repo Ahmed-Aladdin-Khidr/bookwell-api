@@ -118,7 +118,7 @@ test("video cannot bypass current assignment, physical check-in rules or an exis
     who("reception"),
     f.clinic.clinicId,
     booking.id,
-    { confirmPresent: true },
+    { confirmPresent: true, patientPhone: "+12025550100" },
   );
   await f.accounts.startClinicConsultation(
     who("doc"),

@@ -114,7 +114,7 @@ test("same-intent race after the first replay read still returns the committed b
             if (
               intercept &&
               sql ===
-                "SELECT id,slot_id FROM appointments WHERE patient_id=? AND request_id=?"
+                "SELECT id,slot_id,patient_contact_name,patient_contact_phone FROM appointments WHERE patient_id=? AND request_id=?"
             ) {
               intercept = false;
               first = await f.accounts.bookAppointment(who("patient"), input);
@@ -332,7 +332,7 @@ test("consultation start race cannot be overwritten by stale patient cancellatio
     who("reception"),
     f.clinic.clinicId,
     booking.id,
-    { confirmPresent: true },
+    { confirmPresent: true, patientPhone: "+12025550100" },
   );
   beforeRun(f, "UPDATE appointments SET status='cancelled'", () =>
     f.accounts.startClinicConsultation(

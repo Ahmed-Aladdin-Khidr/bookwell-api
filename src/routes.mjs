@@ -174,6 +174,17 @@ export function resolveRoute(path) {
     );
   if (arrival)
     return { kind: "arrival", appointmentId: arrival[1], methods: ["POST"] };
+  const queueControl=/^\/v1\/clinics\/([1-9][0-9]{0,15})\/queue\/(settings|next)$/.exec(path);
+  if(queueControl){const clinicId=Number(queueControl[1]);return Number.isSafeInteger(clinicId)?{kind:'queueControl',clinicId,action:queueControl[2],methods:queueControl[2]==='settings'?['GET','PATCH']:['POST']}:null;}
+  const phoneLookup=/^\/v1\/clinics\/([1-9][0-9]{0,15})\/appointments\/lookup$/.exec(path);
+  if(phoneLookup){const clinicId=Number(phoneLookup[1]);return Number.isSafeInteger(clinicId)?{kind:'bookingPhoneLookup',clinicId,methods:['POST']}:null;}
+  const office = new RegExp("^/v1/clinics/([1-9][0-9]{0,15})/office-appointments(?:/"+videoId+"(?:/(confirmation|arrival|rejection|consultation/start|consultation/complete))?)?$").exec(path);
+  if(office){const clinicId=Number(office[1]);return Number.isSafeInteger(clinicId)?{kind:'officeAppointments',clinicId,appointmentId:office[2],action:office[3],methods:office[3]?['POST']:office[2]?['GET']:['GET','POST']}:null;}
+  const bookingDecision = new RegExp("^/v1/clinics/([1-9][0-9]{0,15})/appointments/"+videoId+"/(confirmation|rejection)$").exec(path);
+  if(bookingDecision){
+    const clinicId=Number(bookingDecision[1]);
+    return Number.isSafeInteger(clinicId)?{kind:'bookingDecision',clinicId,appointmentId:bookingDecision[2],decision:bookingDecision[3],methods:['POST']}:null;
+  }
   const reception =
     /^\/v1\/clinics\/([1-9][0-9]{0,15})\/appointments(?:\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/check-in)?$/.exec(
       path,

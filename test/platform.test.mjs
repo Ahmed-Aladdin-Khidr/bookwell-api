@@ -267,7 +267,7 @@ test("platform pause blocks public discovery and new booking, preserves owner pr
         who(),
         f.clinic.clinicId,
         booked.id,
-        { confirmPresent: true },
+        { confirmPresent: true, patientPhone: "+12025550100" },
       )
     ).appointment.status,
     "checked_in",
